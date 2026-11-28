@@ -73,7 +73,7 @@ int main(){try{
     for(auto text:{"nan","34 rubbish","34 60","34.5 10","76"})rejected([&]{navplanner::parse_angle(text,true);});
     for(auto text:{"","10:00,","24:00","12:00,10:00","12:00,12:00","10:00:60","10:00junk"})rejected([&]{navplanner::parse_times(text);});
     o.date="2026-02-30";rejected([&]{navplanner::generate(o);});
-    o.date="2026-11-28";o.ups_only=false;o.latitude=34;o.longitude=-120;o.hours={0};rejected([&]{navplanner::generate(o);});
+    o.date="2026-11-28";o.ups_only=false;o.moon=true;o.latitude=34;o.longitude=-120;o.hours={0};rejected([&]{navplanner::generate(o);});
     o.latitude=std::numeric_limits<double>::quiet_NaN();rejected([&]{navplanner::generate(o);});
     std::printf("Planner: Sun/Moon geometry and altitude corrections, lookup coverage, low-altitude signs, physical scales, UTC interpolation (max %.6f arcmin), latitude range and input guards passed.\n",largest);
     nav_engine_shutdown();return 0;
