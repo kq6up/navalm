@@ -52,9 +52,13 @@ EPHEM_BSP ?= ephem/de440s.bsp
 EPHEM_NAV ?= ephem/de440s.nav
 EPHEM_URL  = https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp
 
-all: navalm
+# Build every native program; macOS also refreshes the Finder application.
+all: navalm navalm-book desktop
+ifeq ($(shell uname -s),Darwin)
+all: desktop-app
+endif
 
-# Optional native desktop. C objects are shared directly, without a subprocess
+# Native desktop. C objects are shared directly, without a subprocess
 # or a web server. The normal CLI build remains independent of FLTK.
 DESKTOP_SRC = navoccult.c navlunar.c navsight.c navrc.c navsky.c nav_engine_sel.c nav_engine_x.c nav_engine_n.c \
               nav_solsys440.c nav_eph440.c nav_stars_x.c

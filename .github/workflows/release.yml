@@ -28,7 +28,7 @@ jobs:
           echo '4cad3a49bc75c1a4c2f3d7efae04f2f8e63151c96764b2658effabf524331fa6  .local/maps/ne_10m_land.shp' | shasum -a 256 -c -
       - name: Build and check the Mac programs
         run: |
-          make -j4 navalm navalm-book desktop
+          NAVALM_APP_OUTPUT="$RUNNER_TEMP/NavAlm.app" make -j4 all
           make check-planner check-web-book check-occult check-lunar check-transit check-desktop check-sky
           NAVALM_OCCULT_CHECK=1 ./navalm-fltk --occult-self-test
           ./navalm-fltk --planner-self-test
@@ -36,7 +36,6 @@ jobs:
       - name: Package and verify the Mac app
         run: |
           mkdir -p release
-          NAVALM_APP_OUTPUT="$RUNNER_TEMP/NavAlm.app" make desktop-app
           codesign --verify --deep --strict "$RUNNER_TEMP/NavAlm.app"
           ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/NavAlm.app" release/NavAlm-macOS-arm64.zip
           ditto -x -k release/NavAlm-macOS-arm64.zip "$RUNNER_TEMP/extracted"

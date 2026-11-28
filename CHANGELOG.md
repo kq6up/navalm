@@ -1,3 +1,9 @@
+# Changes in NavAlm 6.1.2
+
+- Make `make all` and plain `make` build the CLI/terminal/web program, book
+  builder and native FLTK desktop. On macOS, refresh the application bundle too.
+- Keep individual build targets available and exercise `make all` in Mac/Linux CI.
+
 # Changes in NavAlm 6.1.1
 
 - Make the custom UPS center latitude parallel a bold, dark line in Sight Planner previews and PDFs.

@@ -1,6 +1,6 @@
 # Portable Windows desktop
 
-This source builds **6.1.1**; check GitHub for the latest published release. Its **Lunars** tab, near Chrono, supports lunar-distance clock
+This source builds **6.1.2**; check GitHub for the latest published release. Its **Lunars** tab, near Chrono, supports lunar-distance clock
 corrections with measured or synthetic altitudes (see LUNARS.md). Its final **Annual book** tab
 exports selectable annual sections and compact Ageton tables directly to PDF,
 or to editable LaTeX source. Direct PDF export needs no TeX installation.

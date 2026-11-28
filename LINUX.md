@@ -28,7 +28,7 @@ From a fresh clone or after `git pull`:
 make ephem-fetch      # once: download the JPL input
 make ephem            # once: convert it for NAVALM
 make fltk-deps        # once, if system FLTK is unavailable: pinned FLTK 1.4.5
-make -j4 navalm navalm-book desktop
+make -j4 all
 ./navalm-fltk         # native desktop, in your graphical session
 ```
 

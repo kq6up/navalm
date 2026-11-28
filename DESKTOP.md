@@ -1,7 +1,9 @@
 # NAVALM FLTK navigation workbench
 
 The optional desktop calls the existing C astronomy, sight-reduction, store,
-and fix APIs directly. `make` still builds the CLI, terminal, and web program.
+and fix APIs directly. `make all` (or plain `make`) builds the CLI/terminal/web
+program, book builder and desktop executable. On macOS it also refreshes the
+`NAVALM.app` bundle. Use `make navalm` for the CLI/terminal/web program alone.
 
 For Ubuntu packages, native launch commands and virtual-display testing, see
 [LINUX.md](LINUX.md).
@@ -15,6 +17,7 @@ An explicit `FLTK_CONFIG` overrides either default.
 
 ```sh
 make fltk-deps        # once; needs CMake, curl, tar, shasum and internet
+make all             # all programs; on macOS, refresh NAVALM.app too
 make desktop         # native executable: ./navalm-fltk
 make desktop-app     # macOS bundle: open NAVALM.app
 make check-desktop   # input, store and vector geometry checks; no GUI required

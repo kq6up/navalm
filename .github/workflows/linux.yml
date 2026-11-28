@@ -51,7 +51,7 @@ jobs:
           chmod +x .deps/fltk/bin/fltk-config
       - name: Build all interfaces
         run: |
-          make -j4 navalm navalm-book desktop
+          make -j4 all
           ./navalm -v
       - name: Navigation, plotting, planetarium and book checks
         run: |

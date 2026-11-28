@@ -1,4 +1,4 @@
-# NavAlm 6.1.1
+# NavAlm 6.1.2
 
 **Sight Planner** prints Sun or Moon sight windows and a custom UPS at your ALAT.
 Read Hc against LHA and transfer the Ho–Hc divider opening directly to the plot.
@@ -15,8 +15,10 @@ and recover UTC minus watch from an actual recorded contact. See
 
 NAVALM brings almanac calculations, worked sextant-sight reductions, and position fixes together in one C program. Use it from the command line, in a full-screen terminal, or through its built-in browser interface.
 
-NAVALM 5.0 adds an optional **native FLTK workbench**: `make desktop`
-builds `./navalm-fltk`, and `make desktop-app` packages `NAVALM.app` on macOS.
+`make all` (or plain `make`) builds the CLI/terminal/web program, book builder
+and **native FLTK workbench**. On macOS it also refreshes `NAVALM.app`.
+Individual targets remain available: `make navalm`, `make navalm-book`,
+`make desktop` and `make desktop-app`.
 It includes sight reductions, saved observations, fixes, and a geographic
 vector plotting overlay with transparent SVG export. See [DESKTOP.md](DESKTOP.md)
 for building, state paths, validation, and the offline coastline underlay.
@@ -29,7 +31,7 @@ The existing CLI, `--gui`, and `-d` browser interface remain available.
 
 The native **Chrono** tab characterizes watches using manual WWV/UTC comparisons or computer UTC, and can correct sight times. See [CHRONO.md](CHRONO.md).
 
-Current source version: **6.1.1**.
+Current source version: **6.1.2**.
 The native **Lunars** tab (beside Chrono) and `navalm lunar FILE.lunar` solve
 lunar-distance clock corrections; see [Lunars](LUNARS.md).
 Check the release page for the latest published download.
@@ -149,7 +151,9 @@ which file it opened and the dates it covers.
 
 ### Requirements
 
-- A C99 compiler, such as GCC or Clang, and the C math library.
+- A C99 compiler, a C++17 compiler, and the C math library.
+- FLTK 1.3.8 or 1.4.5 for the desktop included in `make all`. Install system FLTK
+  or run `make fltk-deps` once (requires CMake, curl and internet).
 - `make`, a POSIX shell (`sh`), `sed`, and an archiver (`ar`).
 - `awk` if regenerating the navigation-star table with `make stars`.
 - ncurses headers and libraries for the full-screen terminal interface.
@@ -160,8 +164,9 @@ which file it opened and the dates it covers.
 ```sh
 git clone https://github.com/kq6up/navalm.git
 cd navalm
+make fltk-deps      # once, if FLTK is not already installed
 make page
-make
+make all
 make ephem-fetch     # once: downloads the JPL ephemeris
 make ephem           # once: repacks it for NAVALM
 ./navalm -v
@@ -169,9 +174,14 @@ make ephem           # once: repacks it for NAVALM
 
 If you downloaded a source archive, extract it and enter its source directory, then run the same build commands starting with `make page`.
 
-**Run `make page` before `make`.** The first command runs `mkpage.sh` to convert `page.html` into `navweb_page.h`, embedding the browser interface in the program. The second compiles the C sources and creates the `navalm` executable. Plain `make` does not regenerate the page header automatically.
+**Run `make page` before `make`.** The first command runs `mkpage.sh` to convert `page.html` into `navweb_page.h`, embedding the browser interface in the program. The second builds all native programs and, on macOS, the application bundle. Plain `make` does not regenerate the page header automatically.
 
-The normal build includes all three interfaces. Run `./navalm -v` to check the version; this source reports `navalm version 5.8.1`. The executable is built in the source directory and can be run there without an installation step.
+The normal build includes the CLI, terminal, web and desktop interfaces, plus
+`navalm-book`. Run `./navalm -v` to check the version; this source reports
+`navalm version 6.1.2`. Programs are built in the source directory.
+For only the CLI/terminal/web program and its book helper, use `make navalm`;
+that target does not require FLTK. Data downloads, verification targets and
+Windows cross-packaging have their own commands.
 
 ### Build without ncurses
 
