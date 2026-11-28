@@ -127,7 +127,7 @@ void ups(Painter &p,const Options &o){
     for(int k=-1;k<=1;k++){double xx=cx+k*lon;p.text(std::min(560.,std::max(50.,xx)),108+(std::abs(lat)>65&&k==0?12:0),k?"_____° E/W":"ALON _____° E/W",8,true,green,1);p.line(xx,y,xx,y+2*r,ink,k?.7:.9);}
     for(int n=-60;n<=60;n++){
         double yy=cy-n*scale,tick=n%10==0?8:n%5==0?5:2;p.line(cx-tick,yy,cx+tick,yy,ink,n%5==0?.6:.45);
-        if(n%5==0)p.line(x,yy,x+2*r,yy,n%30==0?grid:light,n%30==0?.55:.3);
+        if(n%5==0)p.line(x,yy,x+2*r,yy,n==0?ink:n%30==0?grid:light,n==0?1.4:n%30==0?.55:.3);
         if(n%10==0)p.text(x-7,yy+2.4,latlabel(lat+n/60.),6.8,n%30==0,ink,2);
     }
     for(int n:{-30,30})p.line(x,cy-n*scale,x+2*r,cy-n*scale,green,.6,true);

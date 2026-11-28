@@ -1,3 +1,7 @@
+# Changes in NavAlm 6.1.1
+
+- Make the custom UPS center latitude parallel a bold, dark line in Sight Planner previews and PDFs.
+
 # Changes in NavAlm 6.1.0
 
 - Add Sight Planner to native/web interfaces and the book-builder CLI: one to
