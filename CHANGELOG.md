@@ -1,3 +1,13 @@
+# Changes in NavAlm 6.1.3
+
+- Add a lower-right standard-atmosphere Hs-to-Ho lookup beside every Sun/Moon
+  sight window, shared by native/web previews and exported PDFs.
+- Use observed apparent altitude, 1010 hPa and 10°C; include signed refraction,
+  lower-limb semidiameter (augmented for the Moon) and parallax. Print totals
+  to 0.1 arcminute and an SD reference value for each alarm.
+- Show the index/dip sequence and refer nonstandard conditions to the almanac's
+  additional corrections. Flag uncertain refraction below 5°.
+
 # Changes in NavAlm 6.1.2
 
 - Make `make all` and plain `make` build the CLI/terminal/web program, book

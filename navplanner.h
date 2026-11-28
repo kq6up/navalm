@@ -20,10 +20,14 @@ struct Command {
     std::vector<Point> points;
 };
 struct Page {std::string title;std::vector<Command> commands;};
+struct Correction {
+    double ha=0,refr=0,sd=0,par=0,sum=0; // degrees in; signed arcminutes out, lower limb
+};
 struct Window {
     double hour=0,gha=0,dec=0,lha=0,hc=0,zn=0,low_lha=0,high_lha=0,low_hc=0;
     double time_error_minutes=0;
     bool time_curves=false;
+    std::vector<Correction> corrections;
 };
 struct Document {
     std::vector<Page> pages;

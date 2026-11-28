@@ -20,7 +20,9 @@ space-separated whole degrees and minutes, for example `-120 15.5`.
    Measure the 50 mm printer check. Every page uses **1 NM = 1.5 mm** vertically.
 2. Set an alarm for each sight. Take it within 2 minutes 30 seconds of the alarm;
    record the actual UTC. Correct Hs fully to Ho using the appropriate limb,
-   index error, horizon, dip, refraction and parallax corrections.
+   index error, horizon, dip, refraction and parallax corrections. The small
+   lower-right lookup beside each graph supplies the standard lower-limb
+   refraction, SD and parallax correction; see below.
 3. Use the printed ALAT and your chosen ALON as the AP. Obtain GHA at the actual
    UTC and form LHA = GHA + east longitude (subtract west), reduced to 0–360°.
    The printed GHA is at the alarm only; it is not a substitute for interpolation.
@@ -43,6 +45,28 @@ Adjacent degree meridians are 60 cos(ALAT) NM apart. The longitude ruler is fixe
 at that latitude; it is a local plotting approximation, as with a traditional
 UPS. Five-NM ticks are longer and ten-NM ticks longer still. Horizontal-line
 longitude ticks are a possible future option; the separate ruler is retained.
+
+## Standard Hs-to-Ho correction lookup
+
+Each sight graph has its own lower-right lookup for **Sun/Moon lower-limb**
+sights at **1010 hPa and 10°C**. First apply index correction and the correct
+horizon/dip treatment: **Ha = Hs + IC - dip** for a sea-horizon sight. For an
+artificial horizon, apply IC before halving the double altitude, with no dip.
+The table argument is this **Ha**, not the graph's Hc or the uncorrected Hs.
+
+Interpolate the signed **Add** between the printed Ha entries, then use
+**Ho = Ha + Add**. Add includes refraction (negative), lower-limb SD (positive)
+and parallax (positive, important for the Moon). The Moon's SD is augmented for
+altitude. Totals are rounded once to **0.1 arcminute**; the header also shows SD
+at the middle tabulated Ha. Values use the actual alarm's ephemeris and the same
+observed-altitude correction engine as Sight Reduction. The table range is
+chosen to cover the graph's Ho range, rather than assuming observed Hs equals Hc.
+
+Use the almanac's additional atmosphere corrections for nonstandard pressure or
+temperature. Refraction below 5° is uncertain and is flagged. Do not use this
+lower-limb lookup for upper-limb, centre or out-of-range sights; use the full
+reducer or appropriate almanac tables. The separate UPS has no sight-specific
+altitude correction, because it is a plotting sheet rather than a sight graph.
 
 ## Time, declination and limits
 
@@ -85,7 +109,8 @@ builder. Planner output is PDF; LaTeX remains an annual-book option.
 ## Validation
 
 `make check-planner` checks spherical Hc independently, graph and UPS physical
-scales, Sun/Moon UTC interpolation against ephemeris samples, southern/equatorial/
+scales, Sun/Moon altitude-correction terms and lookup coverage, UTC interpolation
+against ephemeris samples, southern/equatorial/
 high-latitude layouts, and invalid inputs. `make check-web-book` exercises actual
 HTTP generation, preview/download headers, error recovery and annual-book
 compatibility. `./navalm-fltk --planner-self-test` exercises the native panel's
