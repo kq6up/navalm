@@ -2565,9 +2565,18 @@ int main(int argc, char **argv) {
             nav_engine_init(nullptr, 0);
         }
         if(argc>1&&!std::strcmp(argv[1],"--planner-self-test")){
-            Workbench test;test.planner->date->value("2026-11-28");test.planner->preview();
+            Workbench test;
+            if(test.planner->parent()!=test.tabs)throw std::runtime_error("Planner tab parent");
+            test.planner->date->value("2026-11-28");test.planner->preview();
             if(test.planner->canvas->document.pages.size()!=3)throw std::runtime_error("Planner native preview page count");
             fs::create_directories(".build");test.planner->save_to(".build/planner-native-test.pdf");
+            test.planner->date->do_callback();
+            if(!test.planner->canvas->document.pages.empty())throw std::runtime_error("Planner edits retain stale preview");
+            test.al_lat->value("34 30");test.al_lon->value("120 15");test.al_lon_hemi->value(1);test.al_body->value(1);test.al_time->value("12:00:00");test.planner->load_almanac();
+            auto opts=test.planner->options();
+            if(opts.latitude!=34.5||opts.longitude!=-120.25||!opts.moon||opts.hours.size()!=1)throw std::runtime_error("Planner Almanac transfer");
+            test.planner->preview();
+            if(test.planner->canvas->document.pages.size()!=2)throw std::runtime_error("Single Moon preview count");
             test.planner->ups_only->value(1);test.planner->preview();
             if(test.planner->canvas->document.pages.size()!=1)throw std::runtime_error("Planner native UPS only");
             std::puts("Sight Planner native preview/save checks passed.");nav_engine_shutdown();return 0;

@@ -237,3 +237,10 @@ Two tabs between Lunars and Chrono provide offline lunar stellar event planning
 and recorded-contact UTC recovery. Sort by time, magnitude, central or near-limb
 geometry; review uncertainty before preparing a Chrono reference. Raw watch data
 are preserved. See [OCCULTATIONS.md](OCCULTATIONS.md).
+
+## Sight Planner (6.1.0)
+
+The Sight Planner tab beside Annual book previews and exports dated Sun/Moon
+sight windows and a matching custom UPS. Use **Plan printable sights** on
+Almanac to transfer its inputs, or enter one to four UTC alarms directly.
+See [SIGHT_PLANNER.md](SIGHT_PLANNER.md) for the divider workflow and limits.

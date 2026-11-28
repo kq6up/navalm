@@ -1,6 +1,6 @@
 # Portable Windows desktop
 
-This source builds **6.0.0**; check GitHub for the latest published release. Its **Lunars** tab, near Chrono, supports lunar-distance clock
+This source builds **6.1.0**; check GitHub for the latest published release. Its **Lunars** tab, near Chrono, supports lunar-distance clock
 corrections with measured or synthetic altitudes (see LUNARS.md). Its final **Annual book** tab
 exports selectable annual sections and compact Ageton tables directly to PDF,
 or to editable LaTeX source. Direct PDF export needs no TeX installation.
@@ -103,3 +103,6 @@ and cancellation. These test modes use private temporary navigation logs.
 6.0.0 adds Occultations and Occultation UTC beside Lunars/Chrono, including the
 full bundled magnitude-6.5 stellar catalogue. No catalogue download is needed.
 See OCCULTATIONS.md; this is a mean-sphere predictor, without terrain profiles.
+
+6.1.0 adds Sight Planner, with native Sun/Moon PDF preview/export and a matching
+ALAT-specific UPS. No TeX is needed; see SIGHT_PLANNER.md.
