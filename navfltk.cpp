@@ -11,6 +11,7 @@
 #include "navfltk_cluster.h"
 #include "navfltk_lunar.h"
 #include "navfltk_occult.h"
+#include "navfltk_planner.h"
 #include "navfile.h"
 #include "navfltk_map.h"
 #include "navfltk_plot.h"
@@ -357,6 +358,7 @@ class Workbench {
     Fl_Choice *def_lat_hemi,*def_lon_hemi,*def_arc,*def_units,*def_horizon,*def_limb;
     Fl_Check_Button *def_at_dr,*def_motion;
     LunarPanel *lunar;
+    SightPlannerPanel *planner;
     OccultationPanel *occult;
     OccultationUTCPanel *occult_utc;
     Fl_Group *chrono_tab;
@@ -499,6 +501,7 @@ class Workbench {
         button(36, 270, 160, "Use saved DR", [this] { load_saved_position(al_lat, al_lat_hemi, al_lon, al_lon_hemi); });
         button(210, 270, 180, "Use current sight DR", [this] { copy_sight_position(al_lat, al_lat_hemi, al_lon, al_lon_hemi); });
         button(405, 270, 225, "Use object for a sight", [this] { almanac_to_sight(); });
+        button(646,270,180,"Plan printable sights",[this]{planner->load_almanac();tabs->value(planner);});
         al_display = display(36, 338, 1105, 437, al_buffer);
         auto *al_angle_hint = new Fl_Box(36, 306, 1105, 24,
                                          "Angles: degrees, a SPACE, then minutes (34 02.5 / 117 "
@@ -889,6 +892,15 @@ class Workbench {
         bind(sight_clock_apply,[this]{sight_clock_status->copy_label(sight_clock_apply->value()?"Watch date/time will determine UTC using the selected Chrono clock.":"Chrono is off; the UTC fields are used directly.");});
         chrono_tab->end();
 
+        planner = new SightPlannerPanel();
+        planner->notify=[this](const std::string &s,bool error){message(s,error);};
+        planner->load_almanac=[this]{
+            if(al_body->value()>1)throw std::runtime_error("Sight Planner supports Sun or Moon. Choose one on the Almanac tab.");
+            planner->date->value(al_date->value());
+            planner->lat->value(fmt(navplanner::parse_angle(al_lat->value(),true)*(al_lat_hemi->value()?-1:1),8).c_str());
+            planner->lon->value(fmt(navplanner::parse_angle(al_lon->value(),false)*(al_lon_hemi->value()?-1:1),8).c_str());
+            planner->body->value(al_body->value());planner->times->value(al_time->value());planner->invalidate();
+        };
         book_tab = new Fl_Group(16, 130, 1148, 672, "Annual book");
         auto *book_title = new Fl_Box(36, 148, 1080, 35, "Build a custom annual practice almanac");
         book_title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
@@ -2552,6 +2564,14 @@ int main(int argc, char **argv) {
             nav_engine_select("classic");
             nav_engine_init(nullptr, 0);
         }
+        if(argc>1&&!std::strcmp(argv[1],"--planner-self-test")){
+            Workbench test;test.planner->date->value("2026-11-28");test.planner->preview();
+            if(test.planner->canvas->document.pages.size()!=3)throw std::runtime_error("Planner native preview page count");
+            fs::create_directories(".build");test.planner->save_to(".build/planner-native-test.pdf");
+            test.planner->ups_only->value(1);test.planner->preview();
+            if(test.planner->canvas->document.pages.size()!=1)throw std::runtime_error("Planner native UPS only");
+            std::puts("Sight Planner native preview/save checks passed.");nav_engine_shutdown();return 0;
+        }
         if(all_checks || (argc>1&&!std::strcmp(argv[1],"--all-self-tests"))){
             nav_setenv("NAVALM_TEST_DOWNLOAD","1",1);self_test();
             nav_engine_select("precise");nav_engine_init(nullptr,0);chrono_self_test(false);
@@ -2598,6 +2618,7 @@ int main(int argc, char **argv) {
             app.tabs->value(app.lunar);
         if((argc>1 && !std::strcmp(argv[1],"--occultations")) || (start_tab && !std::strcmp(start_tab,"occultations")))
             app.tabs->value(app.occult);
+        if(argc>1&&!std::strcmp(argv[1],"--planner")) app.tabs->value(app.planner);
         if (!startup.empty())
             app.message(startup);
         app.win.show();

@@ -138,6 +138,22 @@ def main():
             code, headers, data = request(port, "/book/download?id=" + latex["id"])
             assert code == 200 and headers["Content-Type"] == "application/x-tex"
             assert data == Path(latex["path"]).read_bytes()
+            # Sight Planner uses the real independent PDF builder and inline preview.
+            for body,times in (("sun","17:00,18:30,20:30,22:00"),("moon","10:00,12:00,14:00,16:00")):
+                start(port, mode="planner", date="2026-11-28", body=body, latitude="34", longitude="-120", times=times)
+                pack=finish(port)
+                assert pack["state"]=="done",pack
+                code,headers,data=request(port,"/book/download?id="+pack["id"]+"&preview=1")
+                assert code==200 and headers["Content-Disposition"].startswith("inline;")
+                assert data.startswith(b"%PDF-") and b"/Count 3" in data
+                assert Path(pack["path"]).parent.parent==home
+            start(port,mode="planner",date="2026-11-28",body="sun",latitude="-34",longitude="120",times="17:00",ups_only=1)
+            assert finish(port)["state"]=="done"
+            start(port,mode="planner",date="2026-02-30",body="sun",latitude="34",longitude="-120",times="17:00")
+            failed=finish(port)
+            assert failed["state"]=="error" and "calendar" in failed["error"],failed
+            api(port,"/api/book?mode=planner&date=2026-11-28&body=bad", "POST",True,expected=400)
+            print("Sight Planner Sun/Moon PDFs, inline previews, UPS-only and invalid-date recovery passed.")
             assert not (home / ".navalmrc").exists() and not (home / ".naval.save").exists()
             print("Full 2026 PDF, Ageton LaTeX, progress/reconnect, downloads, concurrent almanac,"
                   " input guards, failure recovery and existing-file preservation passed.")

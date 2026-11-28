@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const page=fs.readFileSync(path.join(__dirname,'../page.html'),'utf8');
 const source=page.slice(page.indexOf('/* ---------- annual book ---------- */'),
-                        page.indexOf('/* ---------- tabs and wiring ---------- */'));
+                        page.indexOf('/* ---------- printable Sight Planner ---------- */'));
 const elements=new Map(), pending=[];
 function $(id){
   if(!elements.has(id)) elements.set(id,{checked:true,value:'',reportValidity:()=>true});

@@ -129,6 +129,8 @@ static int web_book_start(int fd,const char *qs){
     static const char *keys[]={"sun_moon","planets","stars","events","increments","corrections"};
     static char *omit[]={"--no-sun-moon","--no-planets","--no-stars","--no-events","--no-increments","--no-corrections"};
     char value[64], year[16], format[16], reduction[16];
+    char mode[32]="", planner_date[32], planner_body[16], planner_lat[64], planner_lon[64], planner_times[128], planner_ups[8]="0";
+    int planner=qs_get(qs,"mode",mode,sizeof mode) && !strcmp(mode,"planner");
     char directory[PATH_MAX], path[PATH_MAX], filename[80];
     char *args[32], *end;
     const char *home=getenv("HOME");
@@ -137,6 +139,17 @@ static int web_book_start(int fd,const char *qs){
     if(web_book.running) return web_book_bad(fd,"409 Conflict","A book is already being generated.");
     if(!web_book.builder[0] || access(web_book.builder,X_OK))
         return web_book_bad(fd,"503 Service Unavailable","Build navalm-book and keep it beside navalm (make navalm-book).");
+    if(planner){
+        if(!qs_get(qs,"date",planner_date,sizeof planner_date)||strlen(planner_date)!=10 ||
+           !qs_get(qs,"body",planner_body,sizeof planner_body)||(strcmp(planner_body,"sun")&&strcmp(planner_body,"moon")) ||
+           !qs_get(qs,"latitude",planner_lat,sizeof planner_lat)||!planner_lat[0] ||
+           !qs_get(qs,"longitude",planner_lon,sizeof planner_lon)||!planner_lon[0] ||
+           !qs_get(qs,"times",planner_times,sizeof planner_times)||!planner_times[0])
+            return web_book_bad(fd,"400 Bad Request","Supply date, Sun/Moon, ALAT, window longitude and UTC times.");
+        qs_get(qs,"ups_only",planner_ups,sizeof planner_ups);
+        if(strcmp(planner_ups,"0")&&strcmp(planner_ups,"1"))return web_book_bad(fd,"400 Bad Request","UPS only must be 0 or 1.");
+        copy_n(year,sizeof year,"sight-pack");copy_n(format,sizeof format,"pdf");
+    }else{
     if(!qs_get(qs,"year",value,sizeof value) || !value[0])
         return web_book_bad(fd,"400 Bad Request","Choose a year from 1600 to 2200.");
     y=strtol(value,&end,10);
@@ -161,6 +174,7 @@ static int web_book_start(int fd,const char *qs){
     }
     if(!selected && !strcmp(reduction,"none"))
         return web_book_bad(fd,"400 Bad Request","Select at least one book section.");
+    }
     if(!home || home[0]!='/' || strlen(home)>sizeof web_book.directory-80)
         return web_book_bad(fd,"500 Internal Server Error","A writable absolute HOME directory is required.");
     snprintf(directory,sizeof directory,"%s/NAVALM-%s-XXXXXX",home,year);
@@ -169,14 +183,23 @@ static int web_book_start(int fd,const char *qs){
     snprintf(filename,sizeof filename,"NAVALM-%s.%s",year,!strcmp(format,"pdf")?"pdf":"tex");
     snprintf(path,sizeof path,"%s/%s",directory,filename);
     args[count++]=web_book.builder;
-    args[count++]="--year"; args[count++]=year;
+    if(planner){
+        args[count++]="--sight-pack";args[count++]="--date";args[count++]=planner_date;
+        args[count++]="--body";args[count++]=planner_body;
+        args[count++]="--latitude";args[count++]=planner_lat;
+        args[count++]="--longitude";args[count++]=planner_lon;
+        args[count++]="--times";args[count++]=planner_times;
+        if(planner_ups[0]=='1')args[count++]="--ups-only";
+    }else{args[count++]="--year"; args[count++]=year;}
     args[count++]="--output"; args[count++]=path;
     args[count++]="--format"; args[count++]=format;
     args[count++]="--engine"; args[count++]=(char*)nav_engine_name();
     if(web_book.ephemeris){ args[count++]="--ephemeris"; args[count++]=(char*)web_book.ephemeris; }
+    if(!planner){
     args[count++]="--reduction"; args[count++]=reduction;
     for(i=0;i<6;i++) if(!included[i]) args[count++]=omit[i];
     if(shade) args[count++]="--shade-rows";
+    }
     args[count]=NULL;
     if(pipe(pipefd)){
         rmdir(directory);
@@ -208,7 +231,7 @@ static int web_book_start(int fd,const char *qs){
 }
 
 static void web_book_download(int fd,const char *qs){
-    char id[32], header[512], data[16384];
+    char id[32], header[512], data[16384], preview[8]="";
     struct stat info;
     FILE *file;
     size_t n;
@@ -224,11 +247,12 @@ static void web_book_download(int fd,const char *qs){
         const char *message="Saved book is no longer available.\n";
         send_response(fd,"404 Not Found","text/plain",message,strlen(message)); return;
     }
+    qs_get(qs,"preview",preview,sizeof preview);
     len=snprintf(header,sizeof header,
         "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lld\r\n"
-        "Content-Disposition: attachment; filename=\"%s\"\r\nCache-Control: no-store\r\n"
+        "Content-Disposition: %s; filename=\"%s\"\r\nCache-Control: no-store\r\n"
         "Connection: close\r\n\r\n",strstr(web_book.filename,".pdf")?"application/pdf":"application/x-tex",
-        (long long)info.st_size,web_book.filename);
+        (long long)info.st_size,!strcmp(preview,"1")?"inline":"attachment",web_book.filename);
     send_all(fd,header,(size_t)len);
     while((n=fread(data,1,sizeof data,file))) send_all(fd,data,n);
     fclose(file);

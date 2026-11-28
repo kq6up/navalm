@@ -135,6 +135,7 @@ table.air tr.half td{background:var(--mark)}
     <button data-tab="fix">Fix</button>
     <button data-tab="setup">Defaults</button>
     <button data-tab="sky">Planetarium</button>
+    <button data-tab="planner">Sight Planner</button>
     <button data-tab="book">Annual book</button>
   </nav>
 </header>
@@ -383,6 +384,27 @@ table.air tr.half td{background:var(--mark)}
     <div class="skytable" id="sky_list"></div>
   </div>
   </div>
+  </div>
+</section>
+
+<section id="planner">
+  <div class="card">
+    <h2>Sight Planner · print a day’s sight windows and UPS</h2>
+    <div class="grid">
+      <div><label for="plan_date">UTC date</label><input id="plan_date" type="date" required></div>
+      <div><label for="plan_body">Object</label><select id="plan_body"><option value="sun">Sun</option><option value="moon">Moon</option></select></div>
+      <div><label for="plan_latitude">ALAT · degrees or DD MM.m (S negative)</label><input id="plan_latitude" value="34" required></div>
+      <div><label for="plan_longitude">Window-centre ALON (W negative)</label><input id="plan_longitude" value="-120" required></div>
+      <div><label for="plan_times">1–4 increasing UTC alarms, comma separated</label><input id="plan_times" value="17:00,18:30,20:30,22:00" required></div>
+      <label><input type="checkbox" id="plan_ups_only">UPS only</label>
+    </div>
+    <div class="tools"><button id="plan_almanac">Use Almanac inputs</button><button class="act" id="plan_build">Preview / Print Sight Pack</button></div>
+    <p class="hint">Actual UTC and your chosen ALON give LHA. Compare fully corrected Ho with Hc vertically;
+      transfer the divider opening directly to the UPS. For the Moon, interpolate the printed UTC curves.
+      ALON centres the windows; it is not a route. Print at Actual Size / 100% and check the 50 mm ruler.</p>
+    <p id="plan_status" aria-live="polite">Choose inputs, then generate a printable PDF. No TeX needed.</p>
+    <a id="plan_download" hidden>Download sight pack</a>
+    <iframe id="plan_preview" title="Sight Planner PDF preview" style="width:100%;height:80vh;border:0" hidden></iframe>
   </div>
 </section>
 
@@ -1510,6 +1532,43 @@ async function buildBook(){
 }
 $('book_year').value=new Date().getUTCFullYear();
 $('book_build').onclick=buildBook;
+
+/* ---------- printable Sight Planner ---------- */
+$('plan_date').value=new Date().toISOString().slice(0,10);
+$('plan_almanac').onclick=()=>{
+  if(!['sun','moon'].includes($('a_body').value)){
+    $('plan_status').textContent='Choose Sun or Moon on the Almanac tab first.';return;
+  }
+  $('plan_date').value=$('a_date').value;$('plan_body').value=$('a_body').value;
+  $('plan_latitude').value=skyPosition($('a_lat').value,false);$('plan_longitude').value=skyPosition($('a_lon').value,true);
+  $('plan_times').value=$('a_time').value;
+  $('plan_preview').hidden=true;$('plan_download').hidden=true;
+};
+$('plan_build').onclick=async()=>{
+  const q=new URLSearchParams({mode:'planner',date:$('plan_date').value,body:$('plan_body').value,
+    latitude:$('plan_latitude').value,longitude:$('plan_longitude').value,times:$('plan_times').value,
+    ups_only:$('plan_ups_only').checked?'1':'0'});
+  ['date','body','latitude','longitude','times','ups_only','almanac'].forEach(k=>$('plan_'+k).disabled=true);
+  $('plan_build').disabled=true;$('plan_preview').hidden=true;$('plan_download').hidden=true;
+  $('plan_status').textContent='Generating sight pack…';
+  try{
+    let r=await fetch('/api/book?'+q,{method:'POST',headers:{'X-Navalm-Book':'1'}}),s=await r.json();
+    if(!r.ok)throw new Error(s.error||'Could not start Sight Planner.');
+    const id=s.id;
+    while(s.state==='running'){
+      await new Promise(resolve=>setTimeout(resolve,500));r=await fetch('/api/book');s=await r.json();
+      if(s.id!==id)throw new Error('Another book job replaced this preview. Generate again.');
+    }
+    if(s.state!=='done')throw new Error(s.error||'Could not generate sight pack.');
+    const url='/book/download?id='+encodeURIComponent(s.id);
+    $('plan_download').href=url;$('plan_download').download=s.filename;$('plan_download').hidden=false;
+    $('plan_preview').src=url+'&preview=1';$('plan_preview').hidden=false;
+    $('plan_status').textContent='Saved: '+s.path+'. Print at 100%; check the ruler.';
+  }catch(e){$('plan_status').textContent=e.message;}finally{$('plan_build').disabled=false;['date','body','latitude','longitude','times','ups_only','almanac'].forEach(k=>$('plan_'+k).disabled=false);}
+};
+['date','body','latitude','longitude','times','ups_only'].forEach(k=>$('plan_'+k).addEventListener('input',()=>{
+  $('plan_preview').hidden=true;$('plan_download').hidden=true;
+}));
 
 /* ---------- tabs and wiring ---------- */
 function show(id){

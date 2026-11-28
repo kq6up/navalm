@@ -1,3 +1,14 @@
+# Changes in NavAlm 6.1.0
+
+- Add Sight Planner to native/web interfaces and the book-builder CLI: one to
+  four dated Sun/Moon Hc-versus-LHA windows, azimuth curves and matching custom UPS.
+- Export and preview vector Letter PDFs at 1.5 mm/NM, with time-specific Moon
+  declination curves, blank longitude labels, ALAT-spaced meridians, a fixed
+  longitude divider ruler and prominent five-/ten-NM ticks. No TeX needed.
+- Transfer Almanac inputs, export a UPS alone, and validate physical scales,
+  UTC interpolation, invalid-input handling and native/web generation paths.
+- Document Fedora's additional TeX Live packages for optional annual-book LaTeX.
+
 # Changes in NavAlm 6.0.0
 
 - Add adjacent Occultations and Occultation UTC tabs between Lunars and Chrono.

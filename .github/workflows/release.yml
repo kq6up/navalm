@@ -2,7 +2,7 @@ name: Desktop release packages
 
 on:
   push:
-    branches: [feature/occultation-time-6.0.0]
+    branches: [feature/occultation-time-6.0.0, feature/daily-hc-6.1.0]
     tags: ['v6.*']
   workflow_dispatch:
 
@@ -29,8 +29,9 @@ jobs:
       - name: Build and check the Mac programs
         run: |
           make -j4 navalm navalm-book desktop
-          make check-occult check-lunar check-transit check-desktop check-sky
+          make check-planner check-web-book check-occult check-lunar check-transit check-desktop check-sky
           NAVALM_OCCULT_CHECK=1 ./navalm-fltk --occult-self-test
+          ./navalm-fltk --planner-self-test
           cat .build/desktop-test/ui-checks.txt
       - name: Package and verify the Mac app
         run: |
@@ -83,6 +84,13 @@ jobs:
           $report = Get-Content $log -Raw
           Write-Output $report
           if (-not $report.Contains('Occultation UI: search, sort/filter')) { throw 'Missing callback success report' }
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--planner-self-test' -WorkingDirectory $exe.DirectoryName -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Windows Sight Planner timed out' }
+          $p.Refresh()
+          if ($p.ExitCode -ne 0) { throw "Windows Sight Planner exit code $($p.ExitCode)" }
+          $pdf = Join-Path $exe.DirectoryName '.build/planner-native-test.pdf'
+          if (-not (Test-Path $pdf)) { throw 'Missing Sight Planner PDF' }
+          if ((Get-Item $pdf).Length -lt 1000) { throw 'Incomplete Sight Planner PDF' }
 
   publish:
     name: Publish tagged release

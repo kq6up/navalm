@@ -123,3 +123,7 @@ Keep the familiar almanac-to-reduction-to-plot sequence easy to follow. Favor
 compact instructions and traditional notation that experienced users can
 memorize, while making sign/branch decisions explicit for a rusty beginner.
 Forms should help with pencil arithmetic and checks, without becoming mandatory.
+
+## Sight Planner
+
+- [ ] Consider longitude tick marks along the custom UPS horizontal lines, spaced for the selected ALAT. Keep the separate divider scale available for the familiar plotting workflow.
