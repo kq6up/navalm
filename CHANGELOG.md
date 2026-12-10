@@ -1,3 +1,15 @@
+# Changes in NavAlm 6.1.4
+
+- Replace the annual book's Ageton reduction instructions with the compact
+  eight-step notebook algorithm from the supplied H.O. 211 reference.
+- Put the algorithm first, adapt its scale to the existing 1,000,000 tables,
+  explain x/c column entry and acute/obtuse K and Z in plain language, and
+  include the K = 87°30′–92°30′ warning.
+- Align worksheet step numbers and its K warning with the opening guide.
+  Preserve the rounded table values, seven-digit form and 26-page section.
+- Apply the same content to direct PDF and editable LaTeX output, across the
+  native app, web interface and command-line builder.
+
 # Changes in NavAlm 6.1.3
 
 - Add a lower-right standard-atmosphere Hs-to-Ho lookup beside every Sun/Moon

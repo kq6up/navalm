@@ -1,4 +1,4 @@
-# Annual practice almanac — 5.4
+# Annual practice almanac
 
 The **Annual book** tab builds a PDF for a chosen Gregorian year with independently
 selectable Sun/Moon, planets, stars, Greenwich events, increments, altitude
@@ -151,10 +151,14 @@ and reference sections. Leap years and the final partial daily group are handled
 
 ## Compact Ageton variant
 
-The optional section occupies **26 pages**: two plain-language guide pages,
+The optional section occupies **26 pages**: a one-page notebook algorithm, a
+plain-language table-reading guide,
 a one-page pencil reduction form and 23 table pages. Seven writing boxes are
 provided for every logarithm entry. Arithmetic operands and results are stacked
 in aligned pencil columns, with companion B lookups beside R and Hc.
+The opening page follows the supplied H.O. 211 reference (LaTeX source
+`Ageton_HO211_Duplex.tex`), adapted to this book's scale and x/c columns. It uses
+eight steps with traditional variables, without requiring a preprinted form.
 The guide defines the table angle as less than 90 degrees, then separately gives
 the t <90 copy rule and t >90 exception (180 minus the table angle) for K.
 Four half-degree blocks per sheet give
@@ -185,6 +189,7 @@ The engine's internal signed auxiliary angle is unchanged. Its previous prose
 label "gap" and the ambiguous "SWAP" instruction have been removed from the
 printed guide. Do not mix the previous true-north Z rule with this form.
 
+Avoid K from **87°30′ to 92°30′**, as the reference warns.
 Use another method for singular t, near-zero declination, R above 87 degrees,
 Hc outside 5–85, or required INF/negative logs. The form separately flags a
 reduced lookup angle below 3 or above 87 degrees as CAUTION: cross-check using
@@ -193,9 +198,17 @@ bounds from a different Ageton edition. Half-minute grid spacing is not
 a bound on final altitude error. Prepared inputs are assumed: the compact form
 covers the Ageton reduction, not time, almanac or sextant corrections.
 
+The notebook algorithm uses the reference's A inversions for K and Z; **interpolate
+between rows**. The form also retains the steadier B alternatives. These are two
+ways of evaluating the same geometry, with different rounding sensitivity. An
+independent audit of the notebook procedure (outside the printed caution angles
+and K warning band) sampled maximum Hc errors of **3.058′ nearest** versus
+**0.153′ interpolated**, and Zn errors of **9.908′ nearest** versus
+**1.211′ interpolated**. These sample results are not error guarantees.
+
 `make check-book` compares reductions made with the printed rounded integers
-against independent direct spherical-triangle calculations. The printed K/K~L
-procedure is separately executed for every accepted test case, including both
+against independent direct spherical-triangle calculations. The worksheet's K/K~L
+procedure with B alternatives is separately executed for every accepted test case, including both
 latitude hemispheres, E/W body directions and acute/obtuse t. Seed 2112027;
 200,000 uniform random cases per domain, repeated for nearest and interpolated
 lookups. The solar-range domain is latitude ±70, declination ±30, LHA 0–360;
@@ -207,7 +220,7 @@ manual usability assessment. A further 6,336 targeted boundary cases exercise
 near-zero and near-right-angle inputs: 1,876 proceed on paper and 4,460 stop.
 Sampled maximum errors in this boundary set are 0.467′ Hc and 2.246′ Zn.
 The audit distinguishes finite printed lookups from software limiting values;
-a required printed INF remains a stop. Both methods accept approximately 45%
+a required printed INF remains a stop. The worksheet methods accept approximately 45%
 of the full random domains; most other cases are below the horizon or outside the Hc limits.
 
 ## Validation status and source conventions

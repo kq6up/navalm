@@ -29,7 +29,7 @@ jobs:
       - name: Build and check the Mac programs
         run: |
           NAVALM_APP_OUTPUT="$RUNNER_TEMP/NavAlm.app" make -j4 all
-          make check-planner check-web-book check-occult check-lunar check-transit check-desktop check-sky
+          make check-book check-planner check-web-book check-occult check-lunar check-transit check-desktop check-sky
           NAVALM_OCCULT_CHECK=1 ./navalm-fltk --occult-self-test
           ./navalm-fltk --planner-self-test
           cat .build/desktop-test/ui-checks.txt

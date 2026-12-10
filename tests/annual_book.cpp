@@ -13,13 +13,14 @@ static void require(bool p,const char *s) { if(!p) throw std::runtime_error(s); 
 // Execute the PRINTED traditional K/K~L instructions independently of reduce().
 // All lookups use the same rounded integers that appear in the book.
 struct PencilResult { double hc, zn, k, separation; bool ready, caution; };
-static PencilResult pencil(const navbook::Ageton &tab,double lat,double dec,double lha,bool interp) {
+static PencilResult pencil(const navbook::Ageton &tab,double lat,double dec,double lha,bool interp,bool notebook=false) {
     double t=lha<180?lha:360-lha;
     double entry=t>90?180-t:t;
     double ar=tab.a(entry,interp)+tab.b(dec,interp);
     double r=tab.inverse_a(ar,interp),br=tab.b(r,interp);
     double ak=tab.a(dec,interp)-br;
-    double acute=ak>=150515?tab.inverse_a(ak,interp):
+    if(notebook&&ak<0) return {0,0,0,0,false,true}; // printed negative-log STOP
+    double acute=notebook||ak>=150515?tab.inverse_a(ak,interp):
         tab.inverse_b(tab.b(dec,interp)+tab.b(entry,interp)-br,interp);
     double k=t<90?acute:180-acute;
     bool same=std::signbit(lat)==std::signbit(dec);
@@ -27,14 +28,15 @@ static PencilResult pencil(const navbook::Ageton &tab,double lat,double dec,doub
     require(separation<90,"Printed K~L horizon rule");
     double hc=tab.inverse_a(br+tab.b(separation,interp),interp),bh=tab.b(hc,interp);
     double az=ar-bh;
-    double zacute=az>=150515?tab.inverse_a(az,interp):
+    if(notebook&&az<0) return {0,0,0,0,false,true};
+    double zacute=notebook||az>=150515?tab.inverse_a(az,interp):
         tab.inverse_b(br+tab.a(separation,interp)-bh,interp);
     double z=same&&k>std::abs(lat)?zacute:180-zacute;
     bool east=lha>180;
     double zn=lat<0?(east?180-z:180+z):(east?z:360-z);
     bool ready=std::isfinite(ar)&&std::isfinite(ak)&&std::isfinite(br)&&std::isfinite(bh);
-    if(ak<150515) ready=ready&&std::isfinite(tab.b(entry,interp));
-    if(az<150515) ready=ready&&std::isfinite(tab.a(separation,interp));
+    if(!notebook&&ak<150515) ready=ready&&std::isfinite(tab.b(entry,interp));
+    if(!notebook&&az<150515) ready=ready&&std::isfinite(tab.a(separation,interp));
     bool caution=false;
     for(double a:{entry,std::abs(dec),r,acute,separation,hc,zacute}) {
         if(a>90) a=180-a;
@@ -58,6 +60,7 @@ int main() {
             double maxe=0,wl=0,wd=0,wh=0;
             size_t branches[8]={},zone_count[2]={},paper_stops=0;
             double zone_hc[2]={},zone_az[2]={};
+            double notebook_hc=0,notebook_az=0;size_t notebook_cases=0,notebook_branches[8]={};
             rng.seed(2112027);
             for(int i=0;i<200000;++i) {
                 double l=lat(rng),d=dec(rng),h=lha(rng);
@@ -75,6 +78,17 @@ int main() {
                 double e=-std::cos(d*rad)*std::sin(h*rad);
                 double hc=std::atan2(u,std::hypot(n,e))/rad;
                 double zn=std::atan2(e,n)/rad; if(zn<0) zn+=360;
+                // Follow the new opening page literally: inverse A for K and Z,
+                // then the name/quadrant rules. The worksheet's B alternative
+                // above remains a separate independent path through the tables.
+                auto notebook=pencil(t,l,d,h,interp,true);
+                if(notebook.ready&&!notebook.caution &&
+                   !(notebook.k>=87.5&&notebook.k<=92.5)) {
+                    notebook_hc=std::max(notebook_hc,std::abs(notebook.hc-hc)*60);
+                    notebook_az=std::max(notebook_az,std::abs(std::remainder(notebook.zn-zn,360.))*60);
+                    ++notebook_cases;
+                    ++notebook_branches[(l<0?4:0)+(h>180?2:0)+(std::min(h,360-h)>90?1:0)];
+                }
                 double err=std::abs(r.altitude-hc)*60;
                 double az=std::abs(std::remainder(r.azimuth-zn,360.))*60;
                 if(written.ready) {
@@ -96,6 +110,10 @@ int main() {
             require(errors.size()>70000,"Sufficient accepted test domain");
             require(errors.back()<(interp?.35:1.1),"Altitude error regression");
             require(azerrors.back()<(interp?4:8),"Azimuth quadrant regression");
+            std::printf("Notebook eight-step algorithm: %zu regular cases; max Hc %.3f / Zn %.3f arcmin\n",notebook_cases,notebook_hc,notebook_az);
+            require(notebook_cases>50000,"Notebook algorithm sampled across full domain");
+            for(auto n:notebook_branches) require(n>0,"Notebook hemisphere/EW/t quadrants exercised");
+            require(notebook_hc<(interp?.3:4)&&notebook_az<(interp?2:12),"Notebook algorithm altitude/bearing regression");
         }
         for(auto c:{std::pair<double,double>{60,300},{120,240}}) {
             auto a=t.reduce(-20,15,c.first,true),b=t.reduce(-20,15,c.second,true);
@@ -138,6 +156,7 @@ int main() {
         auto pdf=navbook::generate(o);
         require(pdf.find("%PDF-1.4")==0,"Native PDF header");
         require(pdf.find("/Count 29 ")!=std::string::npos,"Two opening pages, 26 Ageton pages and index");
+        require(pdf.find("AGETON'S SIGHT REDUCTION | H.O. 211")<pdf.find("COMPACT AGETON | READING THE TABLES"),"Notebook algorithm opens Ageton section");
         o.format=navbook::Format::Latex;
         auto tex=navbook::generate(o);
         require(tex.find("\\documentclass[10pt]{article}")!=std::string::npos &&
