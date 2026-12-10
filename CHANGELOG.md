@@ -9,6 +9,8 @@
   Preserve the rounded table values, seven-digit form and 26-page section.
 - Apply the same content to direct PDF and editable LaTeX output, across the
   native app, web interface and command-line builder.
+- Pin the native planner test's Almanac date so the Moon preview check does not
+  depend on the date the release is built.
 
 # Changes in NavAlm 6.1.3
 
