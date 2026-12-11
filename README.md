@@ -36,7 +36,10 @@ The native **Lunars** tab (beside Chrono) and `navalm lunar FILE.lunar` solve
 lunar-distance clock corrections; see [Lunars](LUNARS.md).
 Check the release page for the latest published download.
 
-Planned Moon corrections, NAO Concise tables and lunars: [project TODO list](TODO.md).
+Remaining NAO Concise tables, lunar-terrain work and other plans: [project TODO list](TODO.md).
+
+Version 6.1.5 revises the Ageton tables and pencil forms and adds the approved
+combined Moon altitude-correction tables to both annual-book export formats.
 
 Version 5.2 includes a custom annual practice-book
 preview with selectable sections, compact Ageton tables and optional LaTeX source

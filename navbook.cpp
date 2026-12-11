@@ -191,6 +191,11 @@ class PDF {
     }
     void segment(double x0,double y0,double x1,double y1,double weight=.4) {
         if(format==Format::Latex) {
+            if(x0==x1) {
+                page << "\\put(" << x0-weight/2 << ',' << height-std::max(y0,y1)
+                     << "){\\rule{" << weight << "bp}{" << std::abs(y1-y0) << "bp}}\n";
+                return;
+            }
             page << "\\begingroup\\linethickness{" << weight << "bp}\\qbezier("
                  << x0 << ',' << height-y0 << ")(" << (x0+x1)/2 << ',' << height-(y0+y1)/2
                  << ")(" << x1 << ',' << height-y1 << ")\\endgroup\n";
@@ -393,7 +398,7 @@ static void opening(PDF &p, const Options &o) {
     p.start("CONTENTS AND USE");
     y = 70;
     for (auto entry : std::vector<std::pair<bool,std::string>>{
-        {o.corrections,"Front reference: dip, refraction and parallax corrections"},
+        {o.corrections,"Front dip/refraction and back Moon limb corrections"},
         {o.planets,"Three-day Aries and navigational-planet pages"},
         {o.stars,"Navigational-star SHA and declination on three-day pages"},
         {o.sun_moon,"Three-day Sun and Moon hourly pages, v/d, HP and SD"},
@@ -672,25 +677,41 @@ static void increments(PDF &p, bool shaded) {
         p.text(24,684,"Corrections in 0.1'; rounded components can change the last digit. Reduce final GHA modulo 360.",8);
     }
 }
-static double refraction(double ha) { return (1/std::tan((ha+7.31/(ha+4.4))*pi/180)); }
+double MoonCorrections::refraction(double ha) {
+    return std::max(0.,1.002/std::tan((ha+7.32/(ha+4.32))*pi/180));
+}
+double MoonCorrections::total(double ha,double hp,int limb) {
+    const double r=refraction(ha),h=ha-r/60.;
+    // Tangency ray to a circular limb: the perpendicular geocentric component
+    // is rho*cos(h) +/- lunar radius. This combines parallax, SD and its
+    // topocentric augmentation without separately adding SD a second time.
+    return asn((.9982*cs(h)+limb*.2724)*sn(hp/60.))*60-r;
+}
+double MoonCorrections::first(double ha) {
+    return 57.6*cs(ha)-refraction(ha)+10.7;
+}
+double MoonCorrections::second(double hp,int band,int limb) {
+    double ha=band+2.5;
+    return total(ha,hp,limb)+(limb<0?30:0)-first(ha);
+}
+static std::string moon_number(double value) { return num(std::floor(value*10+.5)/10.); }
 static void corrections(PDF &p, bool shaded) {
-    p.start("ALTITUDE CORRECTIONS | COMPONENT TABLES","Altitude corrections");
+    p.start("DIP AND REFRACTION | FRONT REFERENCE","Dip and refraction");
     double y=63;
     p.paragraph(24,y,"Hs + signed index correction - dip = apparent altitude Ha. Subtract refraction; "
         "add parallax and signed semidiameter (+ lower limb, - upper limb). Artificial horizon: "
-        "apply index correction, halve the angle and omit dip. These are components, not the "
-        "official combined-limb tables.",0,9.5,12);
+        "apply index correction, halve the angle and omit dip. Use the combined Moon tables "
+        "at the back for lunar limb sights; do not add these components again.",0,9.5,12);
     p.text(24,125,"DIP (subtract)",9,1);
     p.text(180,125,"REFRACTION (subtract)",8.5,1);
-    p.text(318,125,"PARALLAX (add, arcminutes)",8,1);
+    p.text(318,125,"OTHER CORRECTIONS",9,1);
     for(auto h:std::vector<std::pair<double,std::string>>{{46,"Eye m"},{78,"Dip '"},{115,"Eye ft"},{152,"Dip '"},
-        {208,"Ha deg"},{267,"Refr '"},{337,"Ha"},{369,"HP 54'"},{401,"57'"},{433,"60'"},{465,"63'"}})
+        {208,"Ha deg"},{267,"Refr '"}})
         p.right(h.first,140,h.second,8,1);
     p.line(24,145,130);p.line(180,145,92);p.line(318,145,158);
     if(shaded) {
         p.striped_rows(24,159,130,9.7,40,3);
         p.striped_rows(180,159,92,9.7,41,3);
-        p.striped_rows(318,159,158,22,18,6);
     }
     for(int i=0;i<41;++i) {
         double yy=159+i*9.7;
@@ -700,23 +721,143 @@ static void corrections(PDF &p, bool shaded) {
             p.right(115,yy,num(ft,0),9);p.right(152,yy,num(.97*std::sqrt(ft)),9);
         }
         double h=i<10?5+i*.5:10+(i-10)*2.5;
-        p.right(208,yy,num(h),9);p.right(267,yy,num(refraction(h)),9);
+        p.right(208,yy,num(h),9);p.right(267,yy,num(MoonCorrections::refraction(h)),9);
         if(i%5==4) {p.line(24,yy+3,130,.15);p.line(180,yy+3,92,.15);}
     }
-    for(int h=5;h<=90;h+=5) {
-        double yy=159+(h/5-1)*22;
-        p.right(337,yy,num(h,0),9);
-        int j=0;for(int hp:{54,57,60,63}) p.right(369+j++*32,yy,num(asn(sn(hp/60.)*cs(h))*60),9);
-        if(h%15==0) p.line(318,yy+4,158,.15);
-    }
+    y=160;
+    p.paragraph(318,y,"Sun: use the daily SD, adding for lower limb and subtracting for upper limb. "
+        "Parallax in altitude is asin(sin HP * cos Ha); add it after refraction. Angles must use consistent units.",158,9,12);
+    p.paragraph(318,y,"Stars: no SD or parallax correction. Subtract refraction after applying index correction and dip.",158,9,12);
+    p.paragraph(318,y,"Moon: use the two-part tables at the back. They include refraction, parallax and augmented SD, "
+        "with separate L/U columns and a 30.0-minute upper-limb subtraction.",158,9,12);
     y=579;
     p.paragraph(24,y,"Dip: 1.76 sqrt(eye height in m), or 0.97 sqrt(height in ft), in arcminutes. "
         "Refraction: Bennett apparent-altitude approximation, 1010 mb and 10 C. Scale refraction "
         "by (pressure / 1010) * (283 / (273 + temperature C)). Below Ha 5 degrees use official tables.",0,9,12);
-    p.paragraph(24,y,"Parallax = asin(sin HP * cos Ha). HP and SD are on the daily pages in arcminutes. "
-        "For Moon, topocentric SD augmentation, limb geometry and correction order also matter. "
-        "These components do not replace the official Moon limb tables; NAVALM's sight reducer "
-        "provides worked software corrections.",0,9,12);
+    p.paragraph(24,y,"HP and SD are on the daily pages in arcminutes. These front tables supply individual "
+        "components; the combined Moon section at the back supplies the complete standard-atmosphere "
+        "lunar limb correction. Apply any nonstandard-atmosphere correction separately.",0,9,12);
+}
+static void moon_tables(PDF &p,bool shaded) {
+    auto center=[&](double x,double y,const std::string &s,double size=9,int font=0) {
+        p.text(x-p.text_width(s,size,font)/2,y,s,size,font);
+    };
+    for(int start:{0,35}) {
+        bool low=start==0; int bands=low?7:11;
+        p.start(std::string("MOON ALTITUDE CORRECTIONS | ")+(low?"0-35 degrees":"35-90 degrees"),
+                low?"Moon altitude corrections (3 pages)":"");
+        p.text(24,55,"Independently computed | Standard atmosphere: 1010 hPa, 10 C",8);
+        const double x0=48,cw=low?42:38,edge=x0+cw*bands;
+        p.text(24,68,"1. FIRST CORRECTION - enter with apparent altitude Ha",9,1);
+        center(36,85,"min",8);
+        for(int j=0;j<bands;++j) {
+            int b=start+j*5;
+            center(x0+(j+.5)*cw,85,std::to_string(b)+"-"+std::to_string(b+4)+" deg",8,1);
+        }
+        p.line(24,90,edge-24);
+        double y=102;
+        for(int degree=0;degree<5;++degree) {
+            if(shaded)p.shade_row(x0,y,cw*bands,11,3);
+            for(int j=0;j<bands;++j)
+                center(x0+(j+.5)*cw,y,std::to_string(start+j*5+degree)+" deg",9,1);
+            y+=12;
+            for(int minute=0;minute<60;minute+=10) {
+                if(shaded && minute/10%2)p.shade_row(24,y,edge-24,8.7,1.7);
+                center(36,y,minute==0?"00":std::to_string(minute),8);
+                for(int j=0;j<bands;++j)
+                    center(x0+(j+.5)*cw,y,moon_number(MoonCorrections::first(start+j*5+degree+minute/60.)),9.5);
+                y+=8.7;
+            }
+            p.line(24,y-5,edge-24,.18);
+        }
+        p.text(24,439,"2. HP CORRECTION - stay in the same altitude-band column",9,1);
+        center(36,452,"HP",8,1);
+        for(int j=0;j<bands;++j) {
+            center(x0+(j+.25)*cw,452,"L",8,1);center(x0+(j+.75)*cw,452,"U",8,1);
+        }
+        p.line(24,457,edge-24,.6);
+        for(int row=0;row<26;++row) {
+            double hp=54+row*.3,yy=466+row*8.;
+            if(shaded && row%2)p.shade_row(24,yy,edge-24,8,1.3);
+            center(36,yy,moon_number(hp),8);
+            for(int j=0;j<bands;++j)for(int limb:{1,-1})
+                center(x0+(j+(limb>0?.25:.75))*cw,yy,
+                    moon_number(MoonCorrections::second(hp,start+j*5,limb)),low?8.2:7.7);
+            if(row%5==4)p.line(24,yy+2,edge-24,.18);
+        }
+        for(int j=0;j<=bands;++j) {
+            double x=x0+j*cw;
+            p.segment(x,91,x,425,.25);p.segment(x,458,x,673,.3);
+        }
+        if(low) {
+            const double x=357,w=123;
+            p.text(x,86,"FROM Hs TO Ho",10,1);y=103;
+            auto para=[&](const std::string &s,double size=9,double leading=11.2) {
+                p.paragraph(x,y,s,w,size,leading);y-=2;
+            };
+            for(auto s:{"Apply index correction to Hs; subtract dip. The result is Ha.",
+                "Find Ha above. Interpolate between the 10-minute rows when needed.",
+                "Read HP from the daily page. Below, use the same altitude band and interpolate in HP.",
+                "Use L for lower limb or U for upper limb. Add both table entries to Ha."}) {y+=3;para(s);}
+            p.line(x,y,w,.8);y+=16;
+            for(auto s:{"UPPER LIMB: THEN","SUBTRACT 30.0","MINUTES"}) {p.text(x,y,s,10,1);y+=12;}
+            y+=5;p.line(x,y,w,.8);y+=17;
+            para("The tables already include refraction, parallax and semidiameter (with augmentation). Do not add SD or parallax again.");
+            y+=3;para("L: Ho = Ha + 1 + 2");para("U: Ho = Ha + 1 + 2 - 30'");
+            y+=3;para("Numbers 1 and 2 mean the first and HP corrections, in arcminutes.",8.5,10.5);
+            y+=3;para("Below Ha 5 deg, refraction depends strongly on actual atmospheric conditions.",8.5,10.5);
+            if(y>532)throw std::runtime_error("Moon instruction sidebar overlaps dip table.");
+            p.line(x,535,w);p.text(x,550,"QUICK DIP (subtract)",9,1);
+            p.text(x,563,"Eye m / ft",8,1);p.right(480,563,"Dip '",8,1);
+            int i=0;for(int m:{1,2,3,5,10,15,20}) {
+                double yy=578+i++*12;
+                p.text(x,yy,std::to_string(m)+" / "+num(m/.3048),8.5);
+                p.right(480,yy,num(1.76*std::sqrt(m)),8.5);
+            }
+            p.fit_text(x,674,"Interpolate for intermediate heights.",w,7.2);
+        } else p.fit_text(24,678,"Add both entries to Ha. UPPER LIMB: subtract 30.0'. SD and parallax are already included.",456,8);
+    }
+    p.start("MOON TABLES | USE AND WORKED EXAMPLES");
+    p.text(24,55,"Independently computed | Standard atmosphere: 1010 hPa, 10 C",8);
+    double y=76;
+    p.text(24,y,"Use these two pages together",12,1);y+=20;
+    p.paragraph(24,y,"The first table covers apparent altitude in 10-minute steps. Each column spans five degrees; "
+        "the degree heading changes after each group of six rows. The HP (horizontal parallax) table beneath it has "
+        "separate L and U columns. Keep the same five-degree column for both lookups. All table entries are in "
+        "arcminutes, printed to 0.1 minute.",456,9,11.5);
+    p.paragraph(24,y,"Interpolate the first correction in altitude, and the second correction in HP. The HP correction "
+        "represents the middle of its five-degree altitude band; do not interpolate it as if it were the first correction. "
+        "The last listed altitude is 89 deg 50 min. Do not extrapolate beyond the table.",456,9,11.5);
+    y+=5;p.line(24,y,456);y+=20;p.text(24,y,"Two pencil examples",12,1);y+=20;
+    for(int limb:{1,-1}) {
+        double ha=limb>0?12+20/60.:48.5,hp=limb>0?57:60;
+        double a=std::floor(MoonCorrections::first(ha)*10+.5)/10.;
+        double b=std::floor(MoonCorrections::second(hp,int(ha/5)*5,limb)*10+.5)/10.;
+        double ho=ha*60+a+b-(limb<0?30:0);
+        p.text(24,y,limb>0?"LOWER LIMB":"UPPER LIMB",9,1);
+        p.text(245,y,"Ha "+std::to_string(int(ha))+" deg "+num((ha-int(ha))*60)+" min; HP "+num(hp)+"'",9);
+        y+=15;
+        p.text(36,y,"Apparent altitude Ha",9);p.right(430,y,std::to_string(int(ha))+" deg "+num((ha-int(ha))*60)+" min",9,2);y+=13;
+        for(auto row:std::vector<std::pair<std::string,double>>{{"First correction",a},{std::string("HP correction (")+(limb>0?"L)":"U)"),b}}) {
+            p.text(36,y,row.first,9);p.right(430,y,"+"+num(row.second)+" min",9,2);y+=13;
+        }
+        if(limb<0){p.text(36,y,"Upper-limb subtraction",9);p.right(430,y,"-30.0 min",9,2);y+=13;}
+        p.line(275,y-8,157,.6);p.text(36,y+5,"Observed geocentric altitude Ho",9,1);
+        p.right(430,y+5,std::to_string(int(ho/60))+" deg "+num(std::fmod(ho,60.))+" min",9,1);y+=31;
+    }
+    p.line(24,y,456);y+=20;p.text(24,y,"Model and reference",12,1);y+=20;
+    p.paragraph(24,y,"These independently generated tables follow the Nautical Almanac's two-part format; they are not an "
+        "exact numerical facsimile. Standard refraction uses the apparent-limb Bennett form with coefficients 1.002, 7.32 "
+        "and 4.32. Lunar radius is 0.2724 of Earth's equatorial radius. A mean terrestrial factor of 0.9982 approximates "
+        "the spheroid; observer-specific latitude and azimuth effects are not tabulated.",456,8.5,10.5);
+    p.paragraph(24,y,"Limb-tangency geometry includes topocentric semidiameter augmentation together with parallax. "
+        "Small last-digit differences from the published almanac arise from the model, five-degree HP bands and rounding. "
+        "These pages are for marine-horizon limb sights. Apply any additional refraction correction for nonstandard "
+        "pressure and temperature separately.",456,8.5,10.5);
+    p.paragraph(24,y,"Layout and comparison reference: 2024 Bowditch, Vol. II, Appendix E, Moon altitude-correction "
+        "pages xxxiv-xxxv. Each of the 1,476 regenerated entries differs by at most 0.1 minute from that reference. "
+        "A sampled lookup/interpolation/rounding audit found differences below 0.27 minute against this model's "
+        "unrounded corrections. Atmospheric uncertainty and observer-specific spheroid effects are outside that figure.",456,8.5,10.5);
 }
 static void formulas(PDF &p) {
     p.start("CONCISE CALCULATOR SIGHT REDUCTION","Calculator reduction guide");
@@ -1033,6 +1174,7 @@ std::string generate(const Options &o, const std::function<bool(int,const std::s
     if(o.reduction==Reduction::Formulas || o.reduction==Reduction::Both) formulas(p);
     if(o.reduction==Reduction::Ageton || o.reduction==Reduction::Both) ageton(p,o.shade_rows);
     if(o.increments) increments(p,o.shade_rows);
+    if(o.corrections) moon_tables(p,o.shade_rows);
     if(progress && !progress(100,"Complete")) throw std::runtime_error("Book generation cancelled.");
     return p.document();
 }

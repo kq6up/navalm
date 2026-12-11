@@ -22,6 +22,16 @@ std::string generate(const Options &, const std::function<bool(int, const std::s
 // Content may be PDF bytes or self-contained LaTeX source.
 void save(const std::string &path, const std::string &content);
 
+// Independently generated, standard-atmosphere Moon limb correction tables.
+// Ha is apparent altitude in degrees; HP and returned corrections are minutes.
+// limb: +1 lower, -1 upper. Second correction uses a 0,5,...85 degree band.
+struct MoonCorrections {
+    static double refraction(double ha);
+    static double total(double ha, double hp, int limb);
+    static double first(double ha);
+    static double second(double hp, int band, int limb);
+};
+
 // Values used by the printed tables and by the independent numerical audit.
 class Ageton {
     std::vector<double> a_;

@@ -1,7 +1,7 @@
 # Navigation development backlog
 
 Requested 2 November 2026; lunar requirements clarified 3 November 2026.
-The Moon table proof is approved for 6.1.5; book integration remains pending.
+The approved Moon tables are integrated into both 6.1.5 book export formats.
 NAO tables remain planned. The native/console lunar workflow is implemented in 5.7.0.
 
 ## Occultation display — next
@@ -39,27 +39,25 @@ will not add terrain-dependent grazing-contact predictions.
   geometry with an independent forward-vector calculation. The sampled lookup
   error against the proof's unrounded model is below 0.27 arcminute; atmospheric
   uncertainty and observer-specific spheroid effects are outside that figure.
-- [ ] Replace the coarse Moon parallax/component page with a practical combined
+- [x] Replace the coarse Moon parallax/component page with a practical combined
   Moon altitude-correction section closely following the Nautical Almanac's
   lookup arrangement and workflow. Confirm details against a reference edition
   before designing the pages; generate the numerical values with our own code.
-- [ ] Cover the required lower/upper limb corrections, horizontal parallax,
+- [x] Cover the required lower/upper limb corrections, horizontal parallax,
   semidiameter/augmentation and correction order, with explicit instructions
   for the inputs and any separately applied dip/index corrections.
-- [ ] Choose finer altitude/HP spacing from measured interpolation errors,
+- [x] Choose finer altitude/HP spacing from measured interpolation errors,
   especially where corrections change rapidly. Print corrections to 0.1 minute
   and document interpolation and the measured error budget.
-- [ ] Compare table lookups/interpolations against the calculation engine over
+- [x] Compare table lookups/interpolations against the calculation engine over
   the supported range, including edge cases, then check against an independent
   reference. Inspect the rendered PDF and LaTeX layouts for pencil use.
 
-Current status: `navbook.cpp::corrections()` produces a shared dip/refraction/
-parallax component page. Its parallax grid uses altitude steps of 5 degrees and
-HP columns of 54, 57, 60 and 63 minutes. This is not the complete official-style
-combined Moon limb table. The coarse grid remains an unfinished item.
-The approved standalone proof has 10-arcminute altitude rows, 0.3-arcminute HP
-rows and corrections rounded to 0.1 arcminute, with optional future integration
-into the book's existing row-shading control. It has not yet changed the generator.
+Current status: the back reference includes two Moon lookup pages plus instructions
+and worked examples, shared by native PDF and LaTeX. The tables use 10-arcminute
+altitude rows, 0.3-arcminute HP rows and corrections rounded to 0.1 arcminute.
+The book's existing row-shading control applies to both pages. Dip/refraction
+remain at the front. See ANNUAL.md for the independent audit and model limits.
 
 ## Actual NAO Concise sight-reduction tables
 

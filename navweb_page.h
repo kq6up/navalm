@@ -431,7 +431,7 @@ static const char navweb_page[] =
 "        <label><input type=\"checkbox\" id=\"book_stars\" checked>Navigational star positions</label>\n"
 "        <label><input type=\"checkbox\" id=\"book_events\" checked>Greenwich rise, set and twilight</label>\n"
 "        <label><input type=\"checkbox\" id=\"book_increments\" checked>Increments and hourly-rate corrections</label>\n"
-"        <label><input type=\"checkbox\" id=\"book_corrections\" checked>Dip, refraction and parallax components</label>\n"
+"        <label><input type=\"checkbox\" id=\"book_corrections\" checked>Dip, refraction and Moon limb tables</label>\n"
 "        <label><input type=\"checkbox\" id=\"book_formulas\" checked>Calculator reduction guide (not NAO tables)</label>\n"
 "        <label><input type=\"checkbox\" id=\"book_ageton\" checked>Compact Ageton tables and pencil worksheet</label>\n"
 "        <label><input type=\"checkbox\" id=\"book_shade\">Alternate row shading</label>\n"

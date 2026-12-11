@@ -2,12 +2,12 @@
 
 The **Annual book** tab builds a PDF for a chosen Gregorian year with independently
 selectable Sun/Moon, planets, stars, Greenwich events, increments, altitude
-correction components, a calculator reduction guide and compact Ageton tables.
+corrections (including combined Moon limb tables), a calculator reduction guide and compact Ageton tables.
 The calculator guide and Ageton can be included together, independently, or omitted.
 
 This is an unfinished practice edition, not a substitute for the official
-Nautical Almanac. Actual NAO Concise lookup tables, complete combined Moon limb
-corrections, Polaris corrections, eclipses, star charts and standard-time maps
+Nautical Almanac. Actual NAO Concise lookup tables,
+Polaris corrections, eclipses, star charts and standard-time maps
 are not implemented. The calculator guide is explicitly labelled as NAVALM's
 own formulas. Use the official publication and authorized charts for navigation;
 see [SAFETY.md](SAFETY.md).
@@ -91,7 +91,7 @@ LaTeX also needs the packages listed above. The built-in PDF exporter does not
 need any of these TeX packages.
 
 The revised 2027 LaTeX comparison was compiled with pdfLaTeX.
-The exported PDF has embedded fonts, 335 pages and 17 bookmarks.
+The complete current export has 361 pages, with embedded fonts in compiled LaTeX.
 Representative page styles were rendered for visual inspection. Both export
 formats are covered by generator and native-worker checks.
 
@@ -107,11 +107,11 @@ Three-day daily spreads follow the familiar division of Aries/planets/stars
 and Sun/Moon/events, with separate day and UTC-hour columns. Columns expand
 when neighbouring sections are omitted. The **Alternate row shading** checkbox
 adds a subtle 8% gray background to every other row in Aries/planet, Sun/Moon,
-increments, hourly-rate corrections, dip, refraction, parallax and compact Ageton
+increments, hourly-rate corrections, dip, refraction, Moon limb and compact Ageton
 tables, in either export format. Hourly shading starts afresh each day; reference
 shading starts afresh in each table block. Bands stay within each table, leaving
 instructions and worksheets clear. Leave it unchecked for plain white pages; the CLI equivalent
-is `--shade-rows`. Refraction, dip and parallax are at the
+is `--shade-rows`. Refraction and dip are at the
 front; the minute/second **Increments and Corrections** tables are at the back,
 with a worked GHA example.
 One combined page per elapsed minute puts GHA increments (all 60 seconds),
@@ -127,10 +127,11 @@ from the unrounded calculation by up to 0.1 arcminute.
 The seconds table includes 60s as an interpolation endpoint, not another minute.
 The unrounded correction is rate * (60 * minute + seconds) / 3600. GHA increments
 also use explicit half-up rounding so exact half-step entries are consistent.
-The dip, refraction and parallax component tables share one page.
+The dip and refraction components share one front page. Three combined Moon
+correction pages follow the increments/corrections section at the back.
 A complete 2027 preview is
-**335 pages**: 2 introductory, 244 daily, 60 increments/corrections, 1 corrections,
-1 calculator guide, 26 Ageton, and 1 section index. PDF bookmarks identify months
+**361 pages**: 2 introductory, 244 daily, 60 increments/corrections, 1 front reference,
+3 Moon corrections, 1 calculator guide, 49 Ageton, and 1 section index. PDF bookmarks identify months
 and reference sections. Leap years and the final partial daily group are handled.
 
 * UTC whole-hour apparent geocentric coordinates, rounded to 0.1 arcminute.
@@ -146,8 +147,41 @@ and reference sections. Leap years and the final partial daily group are handled
   Hourly ephemerides are interpolated in the crossing search. These are approximate
   Greenwich times, not a general longitude-adjustment algorithm. `--` means no
   crossing in that UTC day.
-* The altitude page supplies component approximations. In particular, it does
-  not implement the official Moon limb tables or all topocentric limb effects.
+* Front altitude tables supply individual dip/refraction components. The back
+  Moon section combines limb corrections, including topocentric SD augmentation.
+
+## Combined Moon altitude corrections
+
+The **Dip, refraction and Moon limb tables** selection includes the front reference
+and the three-page Moon section. The two table pages cover apparent limb altitude
+0 through 89 degrees 50 minutes in 10-arcminute rows. Read the first correction
+by altitude, then the second by HP in the same five-degree column. HP rows run
+54.0–61.5 arcminutes in 0.3-arcminute steps, with separate L/U columns. Interpolate
+the first correction in altitude and the second in HP. Add both entries to Ha;
+for the upper limb, then subtract 30.0 arcminutes. Do not add SD/parallax again.
+The third page gives instructions, stacked pencil examples and model assumptions.
+
+These are independently computed tables in the familiar lookup format, not an
+exact official facsimile. Apparent-limb refraction uses the updated Bennett form
+`1.002 / tan(Ha + 7.32 / (Ha + 4.32))` in arcminutes (angles in degrees), at
+1010 hPa and 10 C. The combined geometry is
+`60 asin((0.9982 cos(Ha - R/60) +/- 0.2724) sin(HP/60)) - R` in arcminutes,
+where inverse sine returns degrees and +/- means lower/upper limb. This treats
+the limb as a tangent to a circular Moon and includes SD augmentation with
+parallax. The mean terrestrial radius factor does not model observer-specific
+latitude/azimuth spheroid effects. Nonstandard refraction corrections stay separate.
+
+The approved proof was checked against [2024 Bowditch, Vol. II, Appendix E,
+pages xxxiv–xxxv](https://thenauticalalmanac.com/2024_Bowditch-_American_Practical_Navigator/Volume_2/10_Volume_2_Appendices/Appendices.pdf):
+all 1,476 regenerated entries differ by at most 0.1 arcminute per component.
+`make check-book` independently forward-observes a geocentric Moon vector for
+1,627,102 valid cases, covering both limbs. On that grid the printed/interpolated
+total differs from the unrounded model by at most 0.2607 arcminute. This sampled
+bound excludes atmospheric uncertainty and full spheroid effects. Rendering and
+cell comparisons against the approved PDF check both export formats.
+The reviewed values are preserved in `tests/data/moon-corrections-proof.csv`;
+`python3 tools/check-moon-pdf.py native.pdf compiled-latex.pdf` checks all exported
+cells against that fixture (requires `pdfplumber`).
 
 ## Ageton tables and pencil reduction
 

@@ -916,7 +916,7 @@ class Workbench {
         const char *section_labels[] = {
             "Sun and Moon hourly pages", "Aries and navigational planets", "Navigational star positions",
             "Greenwich rise, set and twilight", "Increments and hourly-rate corrections",
-            "Dip, refraction and parallax components", "Concise calculator guide (not NAO tables)",
+            "Dip, refraction and Moon limb tables", "Concise calculator guide (not NAO tables)",
             "Ageton tables + worksheet (49 pages)"};
         for(int i=0;i<8;++i) {
             book_sections[i] = new Fl_Check_Button(36+(i/4)*545, 290+(i%4)*52, 535, 34, section_labels[i]);
@@ -928,7 +928,7 @@ class Workbench {
         book_shade_rows->labelsize(15);
         book_shade_rows->value(0);
         auto *book_note = new Fl_Box(36, 521, 1090, 116,
-            "5.4 PRACTICE BOOK\n"
+            NAVALM_VERSION " PRACTICE BOOK\n"
             "Ageton can be added, substituted for the calculator guide, or omitted.\n"
             "NAO Concise lookup tables and several official-book sections are still to come.\n"
             "For learning and recreation. For navigation, buy and use the official Nautical Almanac.");
@@ -2805,6 +2805,7 @@ static int self_test() {
         navbook::Options options;
         options.format=format;
         options.sun_moon=options.planets=options.stars=options.events=options.increments=options.corrections=false;
+        options.corrections=true;
         options.reduction=navbook::Reduction::Ageton;
         auto target=(testdir / (format==navbook::Format::Pdf?"annual-table.pdf":"annual-table.tex")).u8string();
         app.begin_book(options,target);
@@ -2818,6 +2819,10 @@ static int self_test() {
         require(format==navbook::Format::Pdf?content.find("%PDF-1.4")==0:
                     content.find("\\documentclass[10pt]{article}")!=std::string::npos,
                 "worker writes the selected export format");
+        require(format==navbook::Format::Pdf?
+                    content.find("MOON ALTITUDE CORRECTIONS")!=std::string::npos:
+                    content.find("MOON\\ ALTITUDE\\ CORRECTIONS")!=std::string::npos,
+                "native book worker includes the combined Moon correction tables");
         require(app.tabs->active() && app.engine->active(),"book releases engine controls");
         std::printf("PASS annual book %s: progress worker, reserved engine and restored controls\n",
                     format==navbook::Format::Pdf?"PDF":"LaTeX");

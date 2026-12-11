@@ -191,6 +191,48 @@ int main() {
         bool rejected=false;
         try { navbook::generate(o); } catch(const std::exception &) {rejected=true;}
         require(rejected,"Empty section selection rejected");
+        // Verify the new limb geometry by independently forward-observing a
+        // geocentric Moon vector, then checking the actual printed workflow.
+        double max_moon_geometry=0,max_moon_lookup=0;
+        size_t moon_cases=0;
+        auto tenth=[](double x){return std::floor(x*10+.5)/10.;};
+        double first[540],second[26][18][2];
+        for(int i=0;i<540;++i)first[i]=tenth(navbook::MoonCorrections::first(i/6.));
+        for(int row=0;row<26;++row)for(int band=0;band<18;++band)for(int li=0;li<2;++li)
+            second[row][band][li]=tenth(navbook::MoonCorrections::second(54+row*.3,band*5,li==0?1:-1));
+        require(first[0]==34.4 && first[210]==56.5,"Reviewed Moon first-correction values");
+        require(second[10][2][0]==4.2 && second[20][9][1]==4.5,"Reviewed Moon L/U values");
+        for(int minute=0;minute<=5390;++minute)for(int hi=0;hi<=150;++hi)for(int li=0;li<2;++li) {
+            double ha=minute/60.,hp=54+hi*.05;int limb=li==0?1:-1;
+            double c=navbook::MoonCorrections::total(ha,hp,limb),ho=ha+c/60.;
+            if(ho>90)continue;
+            double distance=1/std::sin(hp/60*rad);
+            double x=distance*std::cos(ho*rad),z=distance*std::sin(ho*rad)-.9982;
+            double hc=std::atan2(z,x)/rad,sd=std::asin(.2724/std::hypot(x,z))/rad;
+            double r=1.002/std::tan((ha+7.32/(ha+4.32))*rad);
+            max_moon_geometry=std::max(max_moon_geometry,std::abs(hc-limb*sd-(ha-r/60.))*60);
+            int i=std::min(538,minute/10),j=std::min(24,int(std::floor((hp-54)/.3))),band=int(ha/5);
+            double f=(ha-i/6.)*6,g=(hp-(54+j*.3))/.3;
+            double c1=first[i]*(1-f)+first[i+1]*f;
+            double c2=second[j][band][li]*(1-g)+second[j+1][band][li]*g;
+            max_moon_lookup=std::max(max_moon_lookup,std::abs(tenth(c1+c2-(li==1?30:0))-c));
+            ++moon_cases;
+        }
+        require(max_moon_geometry<1e-8,"Moon parallax/SD signs and augmentation: independent forward geometry");
+        require(max_moon_lookup<.27,"Printed Moon interpolation and rounding error on sampled domain");
+        std::printf("Moon: %zu cases; forward residual %.3g'; maximum printed lookup error %.4f'\n",
+                    moon_cases,max_moon_geometry,max_moon_lookup);
+        auto moon=o;moon.corrections=true;moon.shade_rows=true;
+        auto moon_pdf=navbook::generate(moon);
+        require(moon_pdf.find("/Count 7 ")!=std::string::npos,"Introduction, front reference, three Moon pages, index");
+        require(moon_pdf.find("MOON ALTITUDE CORRECTIONS | 0-35 degrees")!=std::string::npos &&
+                moon_pdf.find("MOON ALTITUDE CORRECTIONS | 35-90 degrees")!=std::string::npos &&
+                moon_pdf.find("MOON TABLES | USE AND WORKED EXAMPLES")!=std::string::npos,"Both Moon ranges and instructions");
+        require(moon_pdf.find("HP 54'")==std::string::npos,"Coarse lunar parallax grid replaced");
+        moon.format=navbook::Format::Latex;
+        auto moon_tex=navbook::generate(moon);
+        require(moon_tex.find("MOON\\ ALTITUDE\\ CORRECTIONS")!=std::string::npos &&
+                moon_tex.find("UPPER\\ LIMB:")!=std::string::npos,"LaTeX includes Moon tables and limb rule");
         // Reference-only books must work without loading an ephemeris.
         auto reference=o; reference.increments=true; reference.shade_rows=true;
         auto combined=navbook::generate(reference);

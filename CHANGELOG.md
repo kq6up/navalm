@@ -1,4 +1,4 @@
-# Changes in NavAlm 6.1.5 (unreleased)
+# Changes in NavAlm 6.1.5
 
 - Replace folded Ageton tables with direct top/bottom headings, two full degrees
   per page, half-minute rows, corner arrows and optional alternating shading.
@@ -12,16 +12,14 @@
   new scale. Interpolation improves spacing error; log rounding still remains.
 - Share the content across PDF/LaTeX and desktop, web and command-line exports.
 
-Approved for this release; integration still pending:
-
 - Replace the coarse Moon correction components with independently generated
   Nautical Almanac style tables: altitude lookup above, HP lookup below,
   lower/upper-limb columns, row shading and explicit upper-limb subtraction.
-- Include the approved instructions and worked examples. The standalone proof
+- Include the approved instructions and worked examples. The Moon section
   covers refraction, parallax and augmented semidiameter at 1010 hPa and 10 C.
-- The proof's 1,476 entries were checked against the 2024 reference (maximum
+- The tables' 1,476 entries were checked against the 2024 reference (maximum
   difference 0.1 arcminute per component), with a separate forward-geometry
-  audit. Integration into both book export formats and its checks remain to do.
+  audit. Both book export formats use the same tables and optional shading.
 
 # Changes in NavAlm 6.1.4
 
