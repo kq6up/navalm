@@ -75,7 +75,7 @@ navalm-fltk: navplanner.cpp navplanner.h navfltk_planner.h navfltk_occult.h navf
 
 desktop: navalm-fltk
 
-navalm-book: navplanner.cpp navplanner.h navbook_main.cpp navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
+navalm-book: nav_version.h navplanner.cpp navplanner.h navbook_main.cpp navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
 	$(CXX) $(CXXFLAGS) -I. -o $@ navbook_main.cpp navbook.cpp navplanner.cpp $(DESKTOP_OBJ) libastro.a novas.a $(LDLIBS)
 
 .build/annual-book-check: tests/annual_book.cpp navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a

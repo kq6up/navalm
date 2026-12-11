@@ -1,3 +1,17 @@
+# Changes in NavAlm 6.1.5
+
+- Replace folded Ageton tables with direct top/bottom headings, two full degrees
+  per page, half-minute rows, corner arrows and optional alternating shading.
+- Use 100,000-scale logarithms throughout the tables, instructions and form.
+  Values from earlier million-scale NavAlm editions must not be mixed with these.
+- Adopt the approved pencil form with separate t magnitude/E-W fields, direct
+  K/Z edge choices, named K~L rules and aligned seven-box arithmetic.
+- Add complete northeast and southwest worked examples, usable with the blank
+  form or a notebook. Show symbolic equations, substitutions and lookup edges.
+- Update the independent reduction audit and published accuracy figures for the
+  new scale. Interpolation improves spacing error; log rounding still remains.
+- Share the content across PDF/LaTeX and desktop, web and command-line exports.
+
 # Changes in NavAlm 6.1.4
 
 - Replace the annual book's Ageton reduction instructions with the compact

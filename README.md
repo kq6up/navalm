@@ -1,4 +1,4 @@
-# NavAlm 6.1.4
+# NavAlm 6.1.5
 
 **Sight Planner** prints Sun or Moon sight windows and a custom UPS at your ALAT.
 Read Hc against LHA and transfer the Ho–Hc divider opening directly to the plot.
@@ -31,7 +31,7 @@ The existing CLI, `--gui`, and `-d` browser interface remain available.
 
 The native **Chrono** tab characterizes watches using manual WWV/UTC comparisons or computer UTC, and can correct sight times. See [CHRONO.md](CHRONO.md).
 
-Current source version: **6.1.4**.
+Current source version: **6.1.5**.
 The native **Lunars** tab (beside Chrono) and `navalm lunar FILE.lunar` solve
 lunar-distance clock corrections; see [Lunars](LUNARS.md).
 Check the release page for the latest published download.
@@ -178,7 +178,7 @@ If you downloaded a source archive, extract it and enter its source directory, t
 
 The normal build includes the CLI, terminal, web and desktop interfaces, plus
 `navalm-book`. Run `./navalm -v` to check the version; this source reports
-`navalm version 6.1.4`. Programs are built in the source directory.
+`navalm version 6.1.5`. Programs are built in the source directory.
 For only the CLI/terminal/web program and its book helper, use `make navalm`;
 that target does not require FLTK. Data downloads, verification targets and
 Windows cross-packaging have their own commands.

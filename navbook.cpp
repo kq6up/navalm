@@ -189,6 +189,16 @@ class PDF {
         page << weight << " w " << x << ' ' << height - y << " m " << x + w << ' '
              << height - y << " l S\n";
     }
+    void segment(double x0,double y0,double x1,double y1,double weight=.4) {
+        if(format==Format::Latex) {
+            page << "\\begingroup\\linethickness{" << weight << "bp}\\qbezier("
+                 << x0 << ',' << height-y0 << ")(" << (x0+x1)/2 << ',' << height-(y0+y1)/2
+                 << ")(" << x1 << ',' << height-y1 << ")\\endgroup\n";
+        } else {
+            page << "q " << weight << " w " << x0 << ' ' << height-y0 << " m "
+                 << x1 << ' ' << height-y1 << " l S Q\n";
+        }
+    }
     void box(double x, double top, double w, double h) {
         if(format==Format::Latex) {
             page << "\\put(" << x << ',' << height-top-h << "){\\framebox(" << w << ',' << h << ") {}}\n";
@@ -390,7 +400,7 @@ static void opening(PDF &p, const Options &o) {
         {o.events,"Greenwich rise/set and twilight tables alongside daily pages"},
 
         {o.reduction == Reduction::Formulas || o.reduction == Reduction::Both,"Concise calculator formulas and worksheet"},
-        {o.reduction == Reduction::Ageton || o.reduction == Reduction::Both,"Compact Ageton tables, instructions and worksheet (26 pages)"},
+        {o.reduction == Reduction::Ageton || o.reduction == Reduction::Both,"Compact Ageton tables, instructions and worksheet (49 pages)"},
         {o.increments,"Back reference: increments and corrections for minutes/seconds"}}) {
         p.text(24,y, std::string(entry.first ? "INCLUDED   " : "OMITTED    ") + entry.second, 9);
         y += 23;
@@ -413,7 +423,7 @@ static void opening(PDF &p, const Options &o) {
         "times for other longitudes; recompute there, especially for Moon or polar events.");
     p.paragraph(24,y,"Use the sight-reduction method checkboxes independently. The concise calculator "
         "guide is NAVALM's own formula sheet, not the NAO Concise paper tables. Ageton may be "
-        "included with it, substituted for it, or left out. The Ageton scale is 1,000,000; never "
+        "included with it, substituted for it, or left out. The Ageton scale is 100,000; never "
         "mix these entries with the historical 100,000-scale tables.");
 }
 
@@ -737,109 +747,134 @@ static void formulas(PDF &p) {
 // Adapted from the user's Ageton_HO211_Duplex.tex reference (2026-10-27).
 // Keep the notebook algorithm in one page; both PDF backends use this content.
 static void ageton_instructions(PDF &p) {
-    p.start("AGETON'S SIGHT REDUCTION | H.O. 211","Compact Ageton (26 pages)");
+    p.start("AGETON | DIRECT-HEADING TABLES","Ageton tables and pencil form (49 pages)");
     double y=58;
-    auto prose=[&](const std::string &s,double size=9.5) {
-        p.paragraph(24,y,s,456,size,11.5);y-=4;
+    auto prose=[&](const std::string &s,double size=9.2) {
+        p.paragraph(24,y,s,456,size,11.3); y-=3;
     };
-    auto heading=[&](const std::string &s) {p.text(24,y,s,10.5,1);y+=14;};
-    auto equation=[&](const std::string &s,const std::string &after) {
-        double width=p.text_width(s,10)+12;
-        p.box(36,y-10,width,17);p.text(42,y+2,s,10);
-        p.text(36+width+12,y+2,after,9.5);y+=23;
+    auto heading=[&](const std::string &s) {p.text(24,y,s,10.2,1);y+=16;};
+    prose("Scale 100,000 | Half-minute rows | Names and magnitudes");
+    prose("L = latitude (N/S); d = declination (N/S); t = meridian angle (E/W). "
+          "R and K are auxiliary arcs. Keep the names beside the magnitudes.");
+    prose("A(x) = 100,000 log10 |csc x|; B(x) = 100,000 log10 |sec x|. "
+          "Use this scale throughout; do not mix entries from another scale.");
+    heading("Reading the tables");
+    prose("Use the top degree heading and left minutes for angles below 90 degrees; use the bottom "
+          "degree heading and right minutes for angles above 90. Follow the corner arrow. Add the "
+          "side minutes to the column minutes. A stays A and B stays B; there is no letter change at 45 degrees.");
+    prose("Example: 20 deg 32.5 min uses top 20, column 30, left 2.5. The same row and pair of columns "
+          "gives 159 deg 27.5 min using bottom 159, column 20, right 7.5. Read the requested A or B. "
+          "Interpolate between adjacent half-minute rows when needed.",8.5);
+    heading("1  Prepare t");
+    prose("LHA = GHA + east longitude, or GHA - west longitude; bring it into 000-360 degrees. "
+          "If LHA is below 180, t = LHA, named W. If LHA is above 180, t = 360 - LHA, named E. "
+          "Carry this E/W name to step 7.");
+    heading("2  Find R");
+    prose("A(R) = A(t) + B(d). Find R from the top headings; write down B(R) from the same row.");
+    heading("3  Find K");
+    prose("A(K) = A(d) - B(R). If t is below 90 degrees, read K from the top. If t is above 90, "
+          "read K directly from the bottom. Give K the same N/S name as d. K may exceed 90 degrees; "
+          "keep the angle you read.");
+    heading("4  Combine K and L to obtain K~L");
+    prose("Same N/S names: larger magnitude minus smaller. Contrary names: add. K~L is a nonnegative "
+          "magnitude. Read B(K~L). For an above-horizon body, K~L is below 90 degrees; at 90, Hc is zero.");
+    heading("5  Find Hc");
+    prose("A(Hc) = B(R) + B(K~L). Read Hc from the top; also record B(Hc) from the same row.");
+    heading("6  Find Z, measured from your elevated pole");
+    prose("A(Z) = A(R) - B(Hc). Read Z from the top only when K and L have the same N/S name "
+          "and K is greater than L. Otherwise read Z from the bottom. At exact equality with "
+          "the same name, Z = 90 degrees. Your elevated pole is N at north latitude, S at south latitude.");
+    prose("The form includes B routes for better precision when A(K) or A(Z) is below 15,051: "
+          "B(K) = B(d) + B(t) - B(R); B(Z) = B(R) + A(K~L) - B(Hc). Read the B column using the "
+          "same top/bottom rule.",8.5);
+    heading("7  Convert Z to true azimuth Zn");
+    prose("North latitude (or equator): body E: Zn = Z; body W: Zn = 360 - Z. "
+          "South latitude: body E: Zn = 180 - Z; body W: Zn = 180 + Z.");
+    heading("8  Intercept and plot");
+    prose("Correct Hs to Ho first. The difference between Ho and Hc in arcminutes is the intercept "
+          "in NM. Ho greater: TOWARD; Ho smaller: AWAY. Lay it off along Zn and draw the LOP at right angles to Zn.");
+    prose("Use another method: K from 87 deg 30 min through 92 deg 30 min; t = 0, 90 or 180; "
+          "|d| below 0.5 minute; R above 87; Hc outside 5-85; K~L at least 90; or an INF or negative log. "
+          "Cross-check lookups within 3 degrees of 0, 90 or 180. Half-minute rows do not by themselves "
+          "guarantee half-minute Hc accuracy.",8.5);
+}
+// Worked reductions use exactly the same rounded entries and inverse choices
+// as the pencil form. Round each displayed intermediate, so a reader can reproduce
+// the arithmetic using only the numbers printed on the page.
+static void ageton_example(PDF &p, const Ageton &table, bool northeast) {
+    const double l=34, d=northeast?60:-20, lha=northeast?240:45;
+    auto lg=[](double x){return std::round(x*10)/10;};
+    auto arc=[](double x){return std::round(x*600)/600;};
+    double t=std::min(lha,360-lha);
+    double at=lg(table.a(t,true)),bd=lg(table.b(d,true)),ar=lg(at+bd);
+    double r=arc(table.inverse_a(ar,true)),br=lg(table.b(r,true));
+    double ad=lg(table.a(d,true)),ak=lg(ad-br),bt=lg(table.b(t,true));
+    double bk=lg(bd+bt-br);
+    double q=ak>=15051?table.inverse_a(ak,true):table.inverse_b(bk,true);
+    double k=arc(t<90?q:180-q);
+    double separation=arc(northeast?std::abs(k-l):k+l);
+    double bsep=lg(table.b(separation,true)),ah=lg(br+bsep);
+    double hc=arc(table.inverse_a(ah,true)),bh=lg(table.b(hc,true));
+    double az=lg(ar-bh),asep=lg(table.a(separation,true)),bz=lg(br+asep-bh);
+    double zacute=az>=15051?table.inverse_a(az,true):table.inverse_b(bz,true);
+    double z=arc(northeast?zacute:180-zacute);
+    double zn=arc(northeast?z:360-z);
+    double ho=arc(hc+(northeast?2.4:-1.8)/60);
+    auto a=[](double x){return angle(x);};
+    p.start(northeast?"WORKED EXAMPLE 1 | NORTHEAST":"WORKED EXAMPLE 2 | SOUTHWEST");
+    double y=58;
+    auto line=[&](const std::string &v){p.paragraph(24,y,v,456,9.3,11.3);y-=3;};
+    auto head=[&](const std::string &v){p.text(24,y,v,10.3,1);y+=16;};
+    auto equation=[&](const std::string &symbolic,const std::string &numbers){
+        p.text(36,y,symbolic,9.7,1);y+=13;
+        p.text(36,y,numbers,9.7);y+=17;
     };
-    p.text(24,y,"Notebook algorithm; no preprinted work form required.",10);y+=19;
-    prose("L = latitude (N/S); d = declination (N/S); t = local meridian angle (E/W); "
-          "R and K = auxiliary arcs; Hc = computed altitude; Z = azimuth angle from the elevated pole.");
-    p.box(24,y-10,456,20);
-    p.text(43,y+3,"A(x) = 1,000,000 log10 |csc x|       B(x) = 1,000,000 log10 |sec x|",10);
-    y+=26;
-    prose("Find A or B at the angle; work back from a number to its angle. Enter x with the same "
-          "letter, c with the opposite letter (x + c = 90 degrees). Thus A(60) is B(x) at x = 30. "
-          "Keep N/S and E/W names separately; interpolate between half-minute rows.");
-    heading("1. Prepare t");
-    prose("Find GHA and d. LHA = GHA + east longitude (subtract west), reduced to 0-360 degrees. "
-          "If LHA is at most 180, t = LHA W; otherwise t = 360 - LHA E. Enter the magnitude of t.");
-    heading("2. Find R");
-    equation("A(R) = A(t) + B(d)","Find R; also record B(R).");
-    heading("3. Find K");
-    equation("A(K) = A(d) - B(R)","Find the acute table angle.");
-    prose("Give K the SAME N/S name as d. If t <90 degrees, K is the table angle. "
-          "If t >90, K = 180 degrees minus the table angle. Keep this obtuse K when combining "
-          "it with L; K is an auxiliary arc, not a latitude.");
-    heading("4. Combine K with L to obtain K~L");
-    p.text(36,y,"SAME name (N/N or S/S): subtract the smaller magnitude from the larger.",9.5);y+=12;
-    p.text(36,y,"CONTRARY names (N/S or S/N): add their magnitudes.",9.5);y+=12;
-    prose("K~L is a nonnegative magnitude. Read B(K~L). For a body above the horizon, "
-          "K~L must be less than 90 degrees; at 90, Hc is zero.");
-    heading("5. Find computed altitude Hc");
-    equation("A(Hc) = B(R) + B(K~L)","Find Hc; also record B(Hc).");
-    prose("For a visible body take Hc between 0 and 90 degrees.");
-    heading("6. Find azimuth angle Z");
-    equation("A(Z) = A(R) - B(Hc)","Find the acute table angle.");
-    prose("Take Z as the table angle ONLY if K and L have the same N/S name AND K > |L|. "
-          "Otherwise Z = 180 degrees minus the table angle. If K = |L| with the same name, "
-          "Z = 90 degrees. Z is measured from your elevated pole: N for north latitude, S for south.");
-    heading("7. Convert Z to true azimuth Zn (000-360 degrees)");
-    p.text(36,y,"Body direction comes from t",9.5);p.text(238,y,"Body EAST",9.5,1);p.text(364,y,"Body WEST",9.5,1);y+=14;
-    p.text(36,y,"L north (or equator)",9.5);p.text(238,y,"Zn = Z",9.5);p.text(364,y,"Zn = 360 - Z",9.5);y+=13;
-    p.text(36,y,"L south",9.5);p.text(238,y,"Zn = 180 - Z",9.5);p.text(364,y,"Zn = 180 + Z",9.5);y+=19;
-    heading("8. Intercept and LOP");
-    prose("Correct Hs to Ho first. Subtract Hc from Ho in arcminutes: each minute is one NM. "
-          "Ho greater: TOWARD the body along Zn. Ho smaller: AWAY. Plot the LOP at right angles "
-          "to Zn through the intercept point.");
-    p.line(24,y-4,456,.5);y+=10;
-    prose("CRITICAL CHECK: K passes 90 degrees when t does. Avoid K from 87 deg 30 min "
-          "to 92 deg 30 min; table errors can become large. Use another reduction method. "
-          "For an artificial horizon, apply index correction before halving the doubled angle to form Ho.",9);
-    prose("Also stop for t = 0, 90 or 180; |d| <0.5 minute; R >87; Hc outside 5-85; "
-          "or any INF or negative log. See the reading guide and worksheet for lookup checks.",8.5);
-    p.text(24,y,"Based on A. A. Ageton, The Secant-Cosecant Method (1931), and H.O. 211.",8);
+    line("Practice inputs, not a dated sight: AP latitude 034 00.0 N; declination "+a(std::abs(d))+
+         (d<0?" S":" N")+"; LHA "+a(lha)+"; corrected Ho "+a(ho)+".");
+    line("Use the blank form's numbered steps, or copy the equations into a notebook. Interpolate; "
+         "keep one decimal in interpolated logs and round angles to 0.1 minute as shown.");
+    head("1  Prepare t (magnitude and name)");
+    line(northeast?"t = 360 - LHA = 120 00.0 E. Keep E for step 7. Read A(t) from the bottom.":
+         "t = LHA = 045 00.0 W. Keep W for step 7. Read A(t) from the top.");
+    head("2  Find R");
+    equation("A(R) = A(t) + B(d)",num(ar)+" = "+num(at)+" + "+num(bd));
+    line("Read R = "+a(r)+" from the TOP; companion B(R) = "+num(br)+".");
+    head("3  Find K; name it the same N/S as d");
+    equation("A(K) = A(d) - B(R)",num(ak)+" = "+num(ad)+" - "+num(br));
+    if(ak<15051) {
+        equation("A(K) <15051: use B(K) = B(d) + B(t) - B(R)",
+                 num(bk)+" = "+num(bd)+" + "+num(bt)+" - "+num(br));
+    }
+    line("t "+std::string(t>90?">90: read K from BOTTOM":"<90: read K from TOP")+
+         ": K = "+a(k)+(d<0?" S.":" N.")+" Keep this magnitude and name.");
+    head("4  Combine K and L");
+    equation(northeast?"Same names: K~L = larger - smaller":"Contrary names: K~L = K + L",
+         a(separation)+" = "+a(k)+(northeast?" - ":" + ")+a(l));
+    line("Read B(K~L) = "+num(bsep)+". K~L is below 90, so this is an above-horizon case.");
+    head("5  Find Hc");
+    equation("A(Hc) = B(R) + B(K~L)",num(ah)+" = "+num(br)+" + "+num(bsep));
+    line("Read Hc = "+a(hc)+" from the TOP; companion B(Hc) = "+num(bh)+".");
+    head("6  Find Z from the elevated pole (N here)");
+    equation("A(Z) = A(R) - B(Hc)",num(az)+" = "+num(ar)+" - "+num(bh));
+    if(az<15051) {
+        equation("A(Z) <15051: use B(Z) = B(R) + A(K~L) - B(Hc)",
+                 num(bz)+" = "+num(br)+" + "+num(asep)+" - "+num(bh));
+    }
+    line(northeast?"K and L are both N, and K is larger: read Z from the TOP. Z = "+a(z)+".":
+         "K is S and L is N: read Z from the BOTTOM. Z = "+a(z)+".");
+    head("7  Convert Z to true azimuth Zn");
+    line(northeast?"North latitude, body E: Zn = Z = "+a(zn)+" (northeast).":
+         "North latitude, body W: Zn = 360 - Z = "+a(zn)+" (southwest).");
+    head("8  Intercept and plot");
+    equation("Ho - Hc = intercept in NM",a(ho)+" - "+a(hc)+" = "+(northeast?"2.4 NM TOWARD":"-1.8 NM: 1.8 NM AWAY"));
+    line("Lay off the intercept along Zn, then draw the LOP at right angles to Zn. "
+         "Top/bottom changes the angle heading you read; A stays A and B stays B.");
+    if(y>682)throw std::runtime_error("Worked Ageton example exceeds page");
 }
 static void ageton(PDF &p, bool shaded) {
     Ageton table;
     ageton_instructions(p);
-    p.start("COMPACT AGETON | READING THE TABLES");
-    double y=66;
-    auto heading=[&](const std::string &title) { p.text(24,y,title,11,1);y+=19; };
-    auto prose=[&](const std::string &s) { p.paragraph(24,y,s,0,10.5,13.5); };
-    heading("What you need before starting");
-    prose("Have your AP latitude and longitude, the body's corrected declination, local hour angle (LHA), "
-        "and corrected observed altitude (Ho). Your DR position may be used as the AP. This guide starts "
-        "after the time, almanac and sextant corrections have been made.");
-    heading("Read an angle; copy a table number");
-    prose("Each row has an angle x on the left and its complement c on the right. The two angles add "
-        "to 90 degrees. Find angles up to 45 degrees in x; find larger angles in c. The A and B numbers "
-        "belong to x, so the letter you read depends on which side you entered.");
-    for(auto row:std::vector<std::array<std::string,3>>{
-        {"Angle found in","Need A of that angle","Need B of that angle"},
-        {"x (left side)","Read A(x)","Read B(x)"},
-        {"c (right side)","Read B(x)","Read A(x)"}}) {
-        p.text(24,y,row[0],10);p.text(166,y,row[1],10);p.text(328,y,row[2],10);y+=23;
-    }
-    prose("For example, to find B(Hc) when Hc is 60 degrees, find 60 in c, on the same row as x = 30. "
-        "Read A(x), the opposite letter to B. To find A(60), read B(x) on that row instead. Stay on "
-        "the same row when copying both numbers; change the letter because you entered from c.");
-    heading("Have a table number; find its angle");
-    prose("If you have an A number, finding it in A(x) gives the angle x; finding it in B(x) gives c. "
-        "If you have a B number, finding it in B(x) gives x; finding it in A(x) gives c. The letter "
-        "belongs to the angle you want, not necessarily to the printed column you search.");
-    heading("Keep angles and table numbers separate");
-    prose("Angles are degrees and minutes. A and B entries are whole logarithm numbers on a 1,000,000 "
-        "scale. Copy every digit; the form provides seven writing boxes. Never mix these entries with "
-        "100,000-scale tables. Right-align numbers in the boxes; leave unused boxes blank. "
-        "The A and B numbers have no N/S or E/W name. At 45 degrees both entries are 150515; "
-        "the form uses that number to choose the steadier lookup.");
-    prose("Before entering with an angle over 90 degrees, subtract it from 180 degrees. Then use x or c "
-        "as above. Keep the original angle and direction on the form. INF means the needed logarithm "
-        "is undefined; stop and use another method.");
-    heading("Nearest row or interpolation?");
-    prose("Rows are half a minute apart. A nearest-row estimate is quicker; interpolation is finer. "
-        "For 30 degrees 00.2 minutes, move 0.4 of the way from the 00.0 row to the 00.5 row. "
-        "To work back from a number to an angle, use the fraction between the two bracketing numbers. "
-        "When using c, follow its printed minutes: they run in the opposite direction to x.");
-
-    p.start("COMPACT AGETON | PENCIL REDUCTION FORM");
+    p.start("AGETON | PENCIL FORM");
     auto cells=[&](double x,double top) { for(int i=0;i<7;++i) p.box(x+i*10.5,top,10.5,20); };
     auto field=[&](double x,double top,const std::string &label,double w=73.5) {
         p.text(x,top-4,label,8.5,1);p.box(x,top,w,20);
@@ -855,24 +890,32 @@ static void ageton(PDF &p, bool shaded) {
         }
         p.line(x+48,tops.back()-4,88,.5);
     };
-    p.text(24,58,"Prepared inputs | Angles: deg min | Log scale 1,000,000 | Seven boxes: copy every digit",8.5);
+    p.text(24,58,"Angles: deg min | Log scale 100,000 | Seven boxes per log",8.5);
     p.text(24,73,"Body __________________   UTC date/time __________________________",10);
-    field(24,91,"AP latitude L + N/S",98);field(140,91,"Declination + N/S",98);
+    field(24,91,"AP latitude L (N/S)",98);field(140,91,"Declination (N/S)",98);
     field(256,91,"LHA (000-360)",98);field(372,91,"Ho (corrected)",102);
-    p.text(24,130,"1  t = smaller of LHA and 360-LHA: __________   Body: [ ] W (LHA <180)  [ ] E (>180)",9);
+    p.text(24,121,"1  t magnitude",9,1);p.text(143,121,"E/W",8.5,1);
+    p.box(24,127,108,24);p.box(141,127,27,24);
+    p.text(180,121,"Body WEST of your meridian: t = LHA, named W.",8.8);
+    p.text(180,134,"Body EAST of your meridian: t = 360 - LHA, named E.",8.8);
+    p.text(180,147,"Use the magnitude in A/B; carry E/W to step 7.",8.8);
 
-    p.text(24,151,"2  Find R",10,1);
-    arithmetic(24,{168,192,220},{"A(t)","B(Dec)","A(R)"},{"+"});
-    field(24,262,"R",60);p.text(90,258,"B(R), same row",8,1);cells(90,262);
+    p.text(24,168,"2  Find R",10,1);
+    arithmetic(24,{185,209,237},{"A(t)","B(Dec)","A(R)"},{"+"});
+    field(24,279,"R",60);p.text(90,275,"B(R), same row",8,1);cells(90,279);
+    p.text(24,316,"LHA 045: t = 45 W",8.5);
+    p.text(24,329,"LHA 315: t = 45 E",8.5);
+    p.text(24,345,"0-90: TOP / LEFT.",8.5);
+    p.text(24,356,"90-180: BOTTOM / RIGHT.",8.5);
 
-    p.text(180,151,"3  Find K; give it declination's SAME N/S name",10,1);
-    arithmetic(180,{168,192,220},{"A(Dec)","B(R)","A(K)"},{"-"});
-    arithmetic(336,{168,192,216,244},{"B(Dec)","B(t)","B(R)","B(K)"},{"+","-"});
-    p.text(180,287,"[ ] A(K) at least 150515: look up in A.",8.5);
-    p.text(180,300,"[ ] Smaller: complete the B column; look up in B.",8.5);
-    field(180,321,"Table angle (less than 90 deg)",138);field(336,321,"K + N/S name",138);
-    p.text(180,356,"[ ] t <90: copy table angle into K.",8.5);
-    p.text(336,356,"[ ] t >90: K = 180 - table angle.",8.5);
+    p.text(180,168,"3  Find K; give it declination's SAME N/S name",10,1);
+    arithmetic(180,{185,209,237},{"A(Dec)","B(R)","A(K)"},{"-"});
+    arithmetic(336,{185,209,233,261},{"B(Dec)","B(t)","B(R)","B(K)"},{"+","-"});
+    p.text(180,295,"[ ] A(K) at least 15051: look up in A.",8.5);
+    p.text(180,307,"[ ] Smaller: complete the B column; look up in B.",8.5);
+    field(180,321,"K lookup edge (circle)",138);p.text(191,334,"TOP  /  BOTTOM",9);field(336,321,"K (N/S)",138);
+    p.text(180,356,"[ ] t <90: read K from TOP.",8.5);
+    p.text(336,356,"[ ] t >90: read K from BOTTOM.",8.5);
     p.line(24,365,456,.3);
 
     p.text(24,382,"4  Find K~L",10,1);
@@ -890,73 +933,78 @@ static void ageton(PDF &p, bool shaded) {
 
     p.text(336,382,"6  Find Z",10,1);
     arithmetic(336,{396,420,448},{"A(R)","B(Hc)","A(Z)"},{"-"});
-    field(336,490,"Table angle (less than 90 deg)",138);
-    p.text(336,529,"A(Z) <150515? Use B below.",8.5);
+    field(336,490,"Z lookup edge (circle)",138);p.text(347,503,"TOP  /  BOTTOM",9);
+    p.text(336,529,"A(Z) <15051? Use B below.",8.5);
     arithmetic(336,{543,567,591,619},{"B(R)","A(K~L)","B(Hc)","B(Z)"},{"+","-"});
 
     double caution_y=548;
     for(auto line:{"[ ] STOP if t = 0, 90 or 180;","|Dec| <0.5 min; R >87;","Hc outside 5-85; K~L >=90;","any INF or negative log.",
-                   "[ ] K 87d30m to 92d30m:","use another method.","[ ] CAUTION: reduced angle","<3 or >87; cross-check","after finding Z."}) {
+                   "[ ] K 87d30m to 92d30m:","use another method.","[ ] CAUTION: lookup within","3 deg of 0, 90 or 180:","cross-check after finding Z."}) {
         p.text(24,caution_y,line,8);caution_y+=11;
     }
     p.text(180,536,"K same N/S as L AND greater?",8.5,1);
-    p.text(180,553,"[ ] Yes: Z = table angle.",9);
-    p.text(180,570,"[ ] No: Z = 180 - table angle.",9);
+    p.text(180,553,"[ ] Yes: read Z from TOP.",9);
+    p.text(180,570,"[ ] No: read Z from BOTTOM.",9);
     field(180,610,"Chosen Z (from elevated pole)",138);
 
     p.text(24,651,"7  Zn: N (or equator): E = Z, W = 360-Z.   S: E = 180-Z, W = 180+Z.",9);
     field(24,666,"True bearing Zn",90);field(145,666,"8  Ho-Hc: minutes = NM",110);
     p.text(280,681,"[ ] TOWARD    [ ] AWAY",10);
-    // Four half-degree blocks per page. 90 blocks cover x=0..45, with
-    // complementary angles supplying 45..90. Exactly 23 table pages.
-    for(int first=0;first<90;first+=4) {
-        p.start("COMPACT AGETON | "+angle(first*.5)+" to "+angle(std::min(first+4,90)*.5));
-        for(int c=0;c<4 && first+c<90;++c) {
-            int block=first+c; double x=24+c*115;
-            p.text(x+8,59,"x",8,1); p.right(x+52,59,"A(x)",8,1);
-            p.right(x+80,59,"B(x)",8,1); p.text(x+92,59,"c",8,1);
-            p.line(x,66,110);
-            if(shaded) p.striped_rows(x,79,110,9.2,61,3);
-            for(int row=0;row<=60;++row) {
-                double v=block*.5+row*Ageton::step;
-                double av=table.a(v), bv=table.b(v);
-                auto logstr=[](double n) { return std::isfinite(n)?num(n,0):"INF"; };
-                auto smallangle=[](double n) { char label[24]; int ticks=int(std::lround(n*120));
-                    std::snprintf(label,sizeof label,"%02d %04.1f",ticks/120,(ticks%120)/2.); return std::string(label); };
-                double baseline=79+row*9.2;
-                p.text(x,baseline,smallangle(v),7.5);
-                p.right(x+52,baseline,logstr(av),7.5);
-                p.right(x+80,baseline,logstr(bv),7.5);
-                p.text(x+83,baseline,smallangle(90-v),7.5);
-                if(row%10==0) p.line(x,82+row*9.2,110,.15);
+
+    ageton_example(p,table,true);
+    ageton_example(p,table,false);
+
+    // Direct 0..90 headings; supplementary 90..180 headings retain A/B names.
+    // Each degree has six ten-minute groups and 21 half-minute rows.
+    constexpr double left=24, right=480, data_left=48, cw=34;
+    for(int first=0;first<90;first+=2) {
+        p.start("AGETON TABLES");
+        p.text(24,58,"0.5 minute steps | Scale 100,000 | A/B columns keep their names",8.4);
+        p.text(24,76,"Acute: top/left. Obtuse: bottom/right. Add the side minutes to the column minutes.",8.25);
+        for(int n=0;n<2;++n) {
+            int degree=first+n;
+            double top=n?388:80, body=top+44, end=body+210, bottom=top+298;
+            if(shaded) for(int row=0;row<21;row+=2)
+                p.shade_row(left,body+row*10+8.5,right-left,10,1.5);
+            p.text(left+8,top+12,"TOP / LEFT",7.1,1);
+            p.text(235,top+13,num(degree,0)+" deg",12,1);
+            p.text(231,bottom-5,num(179-degree,0)+" deg",12,1);
+            p.right(right-8,bottom-6,"BOTTOM / RIGHT",7.1,1);
+            for(int group=0;group<6;++group) {
+                double x=data_left+group*2*cw;
+                p.text(x+cw-8,top+28,num(group*10,0)+"'",8.1,1);
+                p.text(x+cw-8,end+23,num(50-group*10,0)+"'",8.1,1);
+                for(int col=0;col<2;++col) {
+                    p.text(x+col*cw+8,top+40,col?"B(x)":"A(x)",7.7,1);
+                    p.text(x+col*cw+8,end+9,col?"B(x)":"A(x)",7.7,1);
+                }
             }
-        }
-        if(first==88) {
-            double y=70;
-            p.text(261,y,"WORKED CHECK AND TABLE AUDIT",9,1); y+=20;
-            p.paragraph(261,y,"Nearest-row check: latitude 20 S, declination 15 N. LHA 60 and 300 "
-                "exercise opposite east/west branches with the same altitude.",219,9,12);
-            for(double lha:{60.,300.}) {
-                auto r=table.reduce(-20,15,lha);
-                p.text(261,y,"LHA "+num(lha,0)+": R "+angle(r.r)+"  K "+angle(r.q,true),8); y+=15;
-                p.text(261,y,"Hc "+angle(r.altitude)+"  Zn "+angle(r.azimuth),8); y+=24;
+            for(int row=0;row<21;++row) {
+                double y=body+row*10+7.7;
+                p.text(left+4,y,num(row*.5,1),7.7,1);
+                p.right(right-4,y,num(10-row*.5,1),7.7,1);
+                for(int group=0;group<6;++group) {
+                    double v=degree+(group*10+row*.5)/60.;
+                    for(int col=0;col<2;++col) {
+                        double value=col?table.b(v):table.a(v);
+                        p.right(data_left+(group*2+col+1)*cw-3,y,
+                            std::isfinite(value)?num(value,0):"INF",8.4,3);
+                    }
+                }
             }
-            p.paragraph(261,y,"WORKSHEET NUMERICAL CHECK (steadier B alternatives): 200,000 random cases per domain, solar-range "
-                "and full-sky. Within the stated limits, sampled maximum Hc errors were "
-                "0.95 minute using nearest rows and 0.26 minute using interpolation. "
-                "These are sample results, not universal error bounds.",219,9,12);
-            p.paragraph(261,y,"HAND CHECK: try all four latitude/declination hemisphere pairs, "
-                "both LHA halves and both t quadrants. Record K name, positive K~L and the elevated pole. "
-                "Confirm the azimuth quadrant before plotting.",219,9,12);
-            p.paragraph(261,y,"BACKGROUND: Ageton's divided navigational triangle (H.O. 211). "
-                "NAVALM independently generates these entries and its worksheet. "
-                "www.siranah.de/html/sail040u.htm describes the underlying functions.",219,9,12);
-            p.paragraph(261,y,"This guide uses traditional K, K~L and an elevated-pole azimuth Z. "
-                "Follow its sign and bearing rules with this 1,000,000-scale table. "
-                "Do not mix procedures or log scales.",219,9,12);
+            for(int c=0;c<=12;++c) {
+                double x=data_left+c*cw;
+                p.segment(x,top+(c%2?31:18),x,end+(c%2?12:26),c%2?.18:.45);
+            }
+            for(double y:{top,top+18,top+31,body,end,end+12,end+26,bottom})
+                p.line(left,y,right-left,(y==top||y==bottom)?.65:.35);
+            p.segment(left,top,left,bottom,.65);p.segment(right,top,right,bottom,.65);
+            // Bent corner arrows follow the minute direction at the chosen edge.
+            p.segment(43,top+23,34,top+23,.9);p.segment(34,top+23,34,top+40,.9);
+            p.segment(31.5,top+35,34,top+40,.9);p.segment(36.5,top+35,34,top+40,.9);
+            p.segment(461,end+20,470,end+20,.9);p.segment(470,end+20,470,end+3,.9);
+            p.segment(467.5,end+8,470,end+3,.9);p.segment(472.5,end+8,470,end+3,.9);
         }
-        p.text(24,663,"Enter x: A in A(x), B in B(x). Enter c: A in B(x), B in A(x). Scale 1,000,000.",8);
-        p.text(24,677,"Near singular angles, change method. Half-minute rows do not guarantee half-minute Hc.",7);
     }
 }
 std::string generate(const Options &o, const std::function<bool(int,const std::string&)> &progress) {

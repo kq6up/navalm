@@ -149,79 +149,71 @@ and reference sections. Leap years and the final partial daily group are handled
 * The altitude page supplies component approximations. In particular, it does
   not implement the official Moon limb tables or all topocentric limb effects.
 
-## Compact Ageton variant
+## Ageton tables and pencil reduction
 
-The optional section occupies **26 pages**: a one-page notebook algorithm, a
-plain-language table-reading guide,
-a one-page pencil reduction form and 23 table pages. Seven writing boxes are
-provided for every logarithm entry. Arithmetic operands and results are stacked
-in aligned pencil columns, with companion B lookups beside R and Hc.
-The opening page follows the supplied H.O. 211 reference (LaTeX source
-`Ageton_HO211_Duplex.tex`), adapted to this book's scale and x/c columns. It uses
-eight steps with traditional variables, without requiring a preprinted form.
-The guide defines the table angle as less than 90 degrees, then separately gives
-the t <90 copy rule and t >90 exception (180 minus the table angle) for K.
-Four half-degree blocks per sheet give
-half-minute spacing. Complementary angles supply the 45–90 degree range by
-reading the opposite A/B letter when entering from the c side. The guide gives
-both forward and inverse examples. A standalone booklet adds two introductory
-pages and an index (29 pages total).
+The optional section occupies **49 pages**: an eight-step notebook algorithm,
+a blank pencil form, two full worked reductions and 45 table pages. A standalone
+booklet adds two introduction pages and a section index (**52 pages total**).
 
-The scale is **1,000,000**, ten times the historical scale:
+Each table page contains two full degrees, with entries at **0.5 arcminute**
+intervals. Acute angles use the degree heading at the top and minutes at the
+left. Obtuse angles use the supplementary degree heading below and minutes at
+the right. Corner arrows show the reading direction. Add the side minutes to
+the column minutes. **A stays A and B stays B** at either edge; angles above
+45 degrees no longer require the opposite-letter complementary lookup.
+
+The scale is **100,000**, matching the supplied direct-heading table example:
 
 ```
-A(x) = -1,000,000 log10(abs(sin x))
-B(x) = -1,000,000 log10(abs(cos x))
+A(x) = -100,000 log10(abs(sin x))
+B(x) = -100,000 log10(abs(cos x))
 ```
 
-Entries are rounded integers, some seven digits long. Never mix them with
-traditional 100,000-scale tables. The printed procedure now uses traditional
-**t, K, K~L, Hc and Z**. K always has declination's N/S name and is obtuse when
-t exceeds 90 degrees. K~L is nonnegative: subtract magnitudes for the same N/S
-name, add for contrary names. This is the traditional auxiliary-angle convention;
-it is not the signed `LatAP - LatQ` quantity on some modern worksheets.
+Entries are rounded integers; **do not mix them with the million-scale tables
+in NavAlm 6.1.4 or earlier**. The form retains seven writing boxes for every
+logarithm, with operands/results stacked for pencil arithmetic and companion
+B lookups beside R and Hc. Prepared inputs are assumed: correct Hs to Ho and
+prepare declination/LHA before reducing the sight.
 
-The form records the table side, K's angle and name, the K~L combination,
-above-horizon test, acute/obtuse Z choice and elevated-pole-to-true-bearing
-conversion. Z is measured from north at N latitude, south at S latitude;
-Zn is always clockwise from true north. At the equator use the N conversion.
-The engine's internal signed auxiliary angle is unchanged. Its previous prose
-label "gap" and the ambiguous "SWAP" instruction have been removed from the
-printed guide. Do not mix the previous true-north Z rule with this form.
+Use traditional **t, K, K~L, Hc and Z**. Record the magnitude of t and its E/W
+name separately. K has declination's N/S name: read it from the top if t is
+acute and directly from the bottom if t is obtuse. For K~L, subtract the smaller
+magnitude from the larger for matching N/S names; add for contrary names.
+K~L is nonnegative and below 90 degrees for an above-horizon body.
 
-Avoid K from **87°30′ to 92°30′**, as the reference warns.
-Use another method for singular t, near-zero declination, R above 87 degrees,
-Hc outside 5–85, or required INF/negative logs. The form separately flags a
-reduced lookup angle below 3 or above 87 degrees as CAUTION: cross-check using
-another method. These are conservative review prompts, not inherited accuracy
-bounds from a different Ageton edition. Half-minute grid spacing is not
-a bound on final altitude error. Prepared inputs are assumed: the compact form
-covers the Ageton reduction, not time, almanac or sextant corrections.
+Read Z from the top only if K and L have the same name and K exceeds L;
+otherwise read it from the bottom. Z is from the elevated pole, north at north
+latitude and south at south latitude. Zn is clockwise from true north. The
+form's 15,051 threshold chooses a steadier A or B inverse; it does not change
+the A/B column names. The northeast example uses an obtuse K read from the
+bottom. The southwest example uses contrary K/L names and Z read from the
+bottom. Both follow the blank form's eight steps and show the symbolic equation,
+numerical substitution and lookup edge. They also work as notebook exercises.
 
-The notebook algorithm uses the reference's A inversions for K and Z; **interpolate
-between rows**. The form also retains the steadier B alternatives. These are two
-ways of evaluating the same geometry, with different rounding sensitivity. An
-independent audit of the notebook procedure (outside the printed caution angles
-and K warning band) sampled maximum Hc errors of **3.058′ nearest** versus
-**0.153′ interpolated**, and Zn errors of **9.908′ nearest** versus
-**1.211′ interpolated**. These sample results are not error guarantees.
+Avoid K from **87 degrees 30 minutes through 92 degrees 30 minutes**. Use
+another method for t = 0/90/180, declination below 0.5 minute, R above 87,
+Hc outside 5-85, K~L at least 90, or a required INF/negative log. Cross-check
+lookups within 3 degrees of 0/90/180. Half-minute grid spacing is not a bound
+on final altitude error. Interpolation removes most grid-spacing error, but
+rounded logarithms still limit accuracy.
 
-`make check-book` compares reductions made with the printed rounded integers
-against independent direct spherical-triangle calculations. The worksheet's K/K~L
-procedure with B alternatives is separately executed for every accepted test case, including both
-latitude hemispheres, E/W body directions and acute/obtuse t. Seed 2112027;
-200,000 uniform random cases per domain, repeated for nearest and interpolated
-lookups. The solar-range domain is latitude ±70, declination ±30, LHA 0–360;
-the full-sky domain is latitude/declination ±89, LHA 0–360. After excluding cases
-outside the stated method limits, sampled maximum Hc errors were **0.944′ nearest**
-and **0.255′ interpolated**. Maximum Zn errors were **7.012′ nearest** and
-**2.993′ interpolated**. These are sample results, not guaranteed bounds or a
-manual usability assessment. A further 6,336 targeted boundary cases exercise
-near-zero and near-right-angle inputs: 1,876 proceed on paper and 4,460 stop.
-Sampled maximum errors in this boundary set are 0.467′ Hc and 2.246′ Zn.
-The audit distinguishes finite printed lookups from software limiting values;
-a required printed INF remains a stop. The worksheet methods accept approximately 45%
-of the full random domains; most other cases are below the horizon or outside the Hc limits.
+`make check-book` compares calculations using the printed, rounded integers
+against independent spherical trigonometry. Seed 2112027; 200,000 cases per
+solar-range and full-sky domain, each repeated with nearest-row and interpolated
+lookups. Solar-range: latitude +/-70, declination +/-30; full-sky: latitude and
+declination +/-89; both use LHA 0-360. The B-alternative worksheet audit sampled
+maximum Hc errors of **1.329 minutes nearest** and **0.947 minute interpolated**;
+interpolated median errors were 0.022-0.027 minute and 99th percentiles about
+0.25 minute. Maximum Zn errors were 13.012 minutes nearest and 5.961 minutes
+interpolated. The audit deliberately includes caution cases and reports them
+separately. These are sample results, not universal guarantees.
+
+An all-A notebook path is audited separately: outside the caution angles and
+K warning band its sampled maximum Hc errors were 3.513 minutes nearest and
+1.673 minutes interpolated. The documented B alternatives improve that rounding
+sensitivity. A further 6,336 boundary cases include 1,876 usable reductions and
+4,460 stops; sampled maxima were 0.921 minute Hc and 4.172 minutes Zn. A required
+printed INF remains a stop even if software could evaluate a limiting value.
 
 ## Validation status and source conventions
 

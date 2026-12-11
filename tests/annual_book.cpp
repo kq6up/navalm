@@ -20,7 +20,7 @@ static PencilResult pencil(const navbook::Ageton &tab,double lat,double dec,doub
     double r=tab.inverse_a(ar,interp),br=tab.b(r,interp);
     double ak=tab.a(dec,interp)-br;
     if(notebook&&ak<0) return {0,0,0,0,false,true}; // printed negative-log STOP
-    double acute=notebook||ak>=150515?tab.inverse_a(ak,interp):
+    double acute=notebook||ak>=15051?tab.inverse_a(ak,interp):
         tab.inverse_b(tab.b(dec,interp)+tab.b(entry,interp)-br,interp);
     double k=t<90?acute:180-acute;
     bool same=std::signbit(lat)==std::signbit(dec);
@@ -29,14 +29,14 @@ static PencilResult pencil(const navbook::Ageton &tab,double lat,double dec,doub
     double hc=tab.inverse_a(br+tab.b(separation,interp),interp),bh=tab.b(hc,interp);
     double az=ar-bh;
     if(notebook&&az<0) return {0,0,0,0,false,true};
-    double zacute=notebook||az>=150515?tab.inverse_a(az,interp):
+    double zacute=notebook||az>=15051?tab.inverse_a(az,interp):
         tab.inverse_b(br+tab.a(separation,interp)-bh,interp);
     double z=same&&k>std::abs(lat)?zacute:180-zacute;
     bool east=lha>180;
     double zn=lat<0?(east?180-z:180+z):(east?z:360-z);
     bool ready=std::isfinite(ar)&&std::isfinite(ak)&&std::isfinite(br)&&std::isfinite(bh);
-    if(!notebook&&ak<150515) ready=ready&&std::isfinite(tab.b(entry,interp));
-    if(!notebook&&az<150515) ready=ready&&std::isfinite(tab.a(separation,interp));
+    if(!notebook&&ak<15051) ready=ready&&std::isfinite(tab.b(entry,interp));
+    if(!notebook&&az<15051) ready=ready&&std::isfinite(tab.a(separation,interp));
     bool caution=false;
     for(double a:{entry,std::abs(dec),r,acute,separation,hc,zacute}) {
         if(a>90) a=180-a;
@@ -47,9 +47,13 @@ static PencilResult pencil(const navbook::Ageton &tab,double lat,double dec,doub
 int main() {
     try {
         navbook::Ageton t;
-        require(t.a(30)==301030,"Million-scale logarithm at 30 degrees");
+        // Regression limits below reflect 100000-scale quantization; they
+        // guard this sampled domain and are not universal accuracy guarantees.
+        require(t.a(30)==30103,"100000-scale logarithm at 30 degrees");
+        require(t.a(20)==46595 && t.b(20)==2701,"Direct-heading reference photograph values");
+        require(t.a(159)==t.a(21) && t.b(159)==t.b(21),"Bottom degree headings keep A/B names");
         require(t.a(0)>1e10 && t.b(90)>1e10,"Singular endpoints");
-        require(t.b(60)==t.a(30) && t.a(60)==t.b(30),"c-side reads opposite letter");
+        require(t.b(60)==t.a(30) && t.a(60)==t.b(30),"Complement identity retains exact numerical symmetry");
         require(t.a(25)==t.b(65),"Complement identity");
         require(t.a(120)==t.a(60),"Obtuse magnitudes");
         std::mt19937_64 rng(2112027);
@@ -78,7 +82,7 @@ int main() {
                 double e=-std::cos(d*rad)*std::sin(h*rad);
                 double hc=std::atan2(u,std::hypot(n,e))/rad;
                 double zn=std::atan2(e,n)/rad; if(zn<0) zn+=360;
-                // Follow the new opening page literally: inverse A for K and Z,
+                // Audit the simpler all-A notebook path separately from the B alternatives:
                 // then the name/quadrant rules. The worksheet's B alternative
                 // above remains a separate independent path through the tables.
                 auto notebook=pencil(t,l,d,h,interp,true);
@@ -108,12 +112,12 @@ int main() {
             require(zone_count[0]>0 && zone_count[1]>0,"Both regular and caution zones audited");
             for(auto n:branches) require(n>0,"Every printed hemisphere/EW/t branch exercised");
             require(errors.size()>70000,"Sufficient accepted test domain");
-            require(errors.back()<(interp?.35:1.1),"Altitude error regression");
-            require(azerrors.back()<(interp?4:8),"Azimuth quadrant regression");
+            require(errors.back()<(interp?1.1:1.5),"Altitude error regression");
+            require(azerrors.back()<(interp?7:14),"Azimuth quadrant regression");
             std::printf("Notebook eight-step algorithm: %zu regular cases; max Hc %.3f / Zn %.3f arcmin\n",notebook_cases,notebook_hc,notebook_az);
             require(notebook_cases>50000,"Notebook algorithm sampled across full domain");
             for(auto n:notebook_branches) require(n>0,"Notebook hemisphere/EW/t quadrants exercised");
-            require(notebook_hc<(interp?.3:4)&&notebook_az<(interp?2:12),"Notebook algorithm altitude/bearing regression");
+            require(notebook_hc<(interp?2:4)&&notebook_az<(interp?11:18),"Notebook algorithm altitude/bearing regression");
         }
         for(auto c:{std::pair<double,double>{60,300},{120,240}}) {
             auto a=t.reduce(-20,15,c.first,true),b=t.reduce(-20,15,c.second,true);
@@ -151,19 +155,25 @@ int main() {
         std::printf("Targeted boundaries: %zu usable, %zu stopped; max Hc %.3f / Zn %.3f arcmin (sample, not a guarantee)\n",
             edge_ok,edge_stop,edge_hc,edge_zn);
         navbook::Options o; o.year=2027;
+        auto ne=pencil(t,34,60,240,true),sw=pencil(t,34,-20,45,true);
+        require(ne.k>90 && ne.zn>0 && ne.zn<90,"Northeast worked case reads obtuse K from bottom");
+        require(sw.k<90 && sw.zn>180 && sw.zn<270,"Southwest worked case reads Z from bottom");
         o.sun_moon=o.planets=o.stars=o.events=o.increments=o.corrections=false;
         o.reduction=navbook::Reduction::Ageton;
         auto pdf=navbook::generate(o);
         require(pdf.find("%PDF-1.4")==0,"Native PDF header");
-        require(pdf.find("/Count 29 ")!=std::string::npos,"Two opening pages, 26 Ageton pages and index");
-        require(pdf.find("AGETON'S SIGHT REDUCTION | H.O. 211")<pdf.find("COMPACT AGETON | READING THE TABLES"),"Notebook algorithm opens Ageton section");
+        require(pdf.find("/Count 52 ")!=std::string::npos,"Two opening pages, 49 Ageton pages and index");
+        require(pdf.find("AGETON | DIRECT-HEADING TABLES")<pdf.find("AGETON | PENCIL FORM"),"Notebook algorithm opens Ageton section");
+        require(pdf.find("WORKED EXAMPLE 1 | NORTHEAST")!=std::string::npos &&
+                pdf.find("WORKED EXAMPLE 2 | SOUTHWEST")!=std::string::npos,"Both worked pencil examples present");
+        require(pdf.find("TWO DEGREES PER PAGE")==std::string::npos,"No repeated layout commentary");
         o.format=navbook::Format::Latex;
         auto tex=navbook::generate(o);
         require(tex.find("\\documentclass[10pt]{article}")!=std::string::npos &&
                 tex.find("\\end{document}")!=std::string::npos,"Standalone LaTeX document");
         size_t pictures=0,position=0;
         while((position=tex.find("\\begin{picture}",position))!=std::string::npos) {++pictures;++position;}
-        require(pictures==29,"LaTeX preserves compact Ageton page count");
+        require(pictures==52,"LaTeX preserves complete Ageton page count");
         require(tex.find("{-}{-}")!=std::string::npos,
                 "LaTeX literal hyphens escaped");
         require(tex.find("\\pdfbookmark[0]")!=std::string::npos,"LaTeX section bookmarks");

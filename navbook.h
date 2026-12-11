@@ -27,7 +27,7 @@ class Ageton {
     std::vector<double> a_;
   public:
     static constexpr double step = 0.5 / 60.;
-    static constexpr double scale = 1000000.;
+    static constexpr double scale = 100000.;
     Ageton();
     double a(double degrees, bool interpolate = false) const;
     double b(double degrees, bool interpolate = false) const;
