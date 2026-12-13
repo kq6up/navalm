@@ -1,4 +1,3 @@
-#include "navups.h"
 /* SPDX-License-Identifier: MIT
  * NAVALM contributions: Copyright (c) 2026 Chris Maness.
  * See LICENSE, THIRD_PARTY_NOTICES.md, and SAFETY.md.
@@ -32,6 +31,7 @@
  */
 
 #include "navsight.h"
+#include "navups.h"
 #include "navrc.h"
 #include "nav_engine.h"
 #include "navsky.h"
