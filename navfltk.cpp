@@ -1,3 +1,4 @@
+#include "navups.h"
 /* SPDX-License-Identifier: MIT
  * Native FLTK workbench over NAVALM's unchanged C calculation engine.
  */
@@ -101,7 +102,7 @@ class Plot : public Fl_Widget {
     std::shared_ptr<LandMap> land_map;
     bool map_visible = true;
     const LandMap *cached_map = nullptr;
-    std::array<double, 6> cached_key{};
+    std::array<double, 7> cached_key{};
     LandContours land_cache;
     bool ready = false, layer_visible[4] = {true, true, true, true};
     double opacity = 1, zoom = 1, pan_x = 0, pan_y = 0;
@@ -195,11 +196,11 @@ class Plot : public Fl_Widget {
             return;
         }
         auto sheet = make_sheet(scene);
-        double scale = std::min((w() - 16) / Sheet::width, (h() - 16) / Sheet::height) * zoom;
-        double left = x() + (w() - Sheet::width * scale) / 2 + pan_x;
-        double top = y() + (h() - Sheet::height * scale) / 2 + pan_y;
+        double scale = std::min((w() - 16) / sheet.page_width, (h() - 16) / sheet.page_height) * zoom;
+        double left = x() + (w() - sheet.page_width * scale) / 2 + pan_x;
+        double top = y() + (h() - sheet.page_height * scale) / 2 + pan_y;
         fl_color(FL_WHITE);
-        fl_rectf((int)left, (int)top, (int)(Sheet::width * scale), (int)(Sheet::height * scale));
+        fl_rectf((int)left, (int)top, (int)(sheet.page_width * scale), (int)(sheet.page_height * scale));
         auto color = [&](const std::string &hex, double alpha = 1) {
             unsigned r = 0, g = 0, b = 0;
             std::sscanf(hex.c_str(), "#%02x%02x%02x", &r, &g, &b);
@@ -212,9 +213,9 @@ class Plot : public Fl_Widget {
                              (int)std::floor(b.w * scale), (int)std::floor(b.h * scale));
             }
         };
-        if (land_map && map_visible) {
-            std::array<double, 6> key{scene.lat, scene.lon, scene.grid_lat,
-                                      sheet.ce,  sheet.cn,  sheet.scale};
+        if (land_map && map_visible && !scene.blank) {
+            std::array<double, 7> key{scene.lat, scene.lon, scene.grid_lat,
+                                      sheet.ce, sheet.cn, sheet.scale, sheet.east_scale};
             if (cached_map != land_map.get() || key != cached_key) {
                 land_cache = map_contours(*land_map, scene, sheet);
                 cached_map = land_map.get();
@@ -258,8 +259,8 @@ class Plot : public Fl_Widget {
             fl_line_style(FL_SOLID);
             fl_pop_matrix();
             fl_pop_clip();
-            sheet.text({46, 718}, land_map->name, 0, -1, 9.5, "#5a6b74");
-            sheet.text({46, 733},
+            if(!scene.traditional)sheet.text({46, 718}, land_map->name, 0, -1, 9.5, "#5a6b74");
+            if(!scene.traditional)sheet.text({46, 733},
                        "Offline geographic context; depth and hazard symbols are not included.", 0,
                        -1, 9, "#5a6b74");
         }
@@ -319,10 +320,8 @@ class Plot : public Fl_Widget {
                     font += 2;
                 fl_font(font, std::max(5, (int)std::round(label.size * scale)));
                 double tx = left + label.point.x * scale, ty = top + label.point.y * scale;
-                if (label.anchor == "middle")
-                    tx -= fl_width(label.text.c_str()) / 2;
-                if (label.anchor == "end")
-                    tx -= fl_width(label.text.c_str());
+                double offset=label.anchor=="middle"?-fl_width(label.text.c_str())/2:label.anchor=="end"?-fl_width(label.text.c_str()):0;
+                tx+=offset*std::cos(label.rotation*M_PI/180);ty+=offset*std::sin(label.rotation*M_PI/180);
                 if (label.halo) {
                     fl_color(FL_WHITE);
                     for (int i = 0; i < 8; ++i) {
@@ -333,7 +332,7 @@ class Plot : public Fl_Widget {
                     }
                 }
                 color(label.color);
-                fl_draw(label.text.c_str(), (int)std::round(tx), (int)std::round(ty));
+                fl_draw((int)std::lround(-label.rotation),label.text.c_str(), (int)std::round(tx), (int)std::round(ty));
                 if (label.clip >= 0)
                     fl_pop_clip();
             }
@@ -343,6 +342,56 @@ class Plot : public Fl_Widget {
     }
 };
 class Workbench {
+    Fl_Double_Window *ups_window=nullptr;
+    Fl_Input *ups_lat=nullptr,*ups_lon=nullptr;
+    Fl_Check_Button *ups_mode=nullptr,*ups_labels=nullptr,*ups_a4=nullptr,*fix_centroid=nullptr;
+    bool ups_configured=false;
+    void ups_settings(){
+        if(!ups_window){
+            ups_window=new Fl_Double_Window(560,300,"NavAlm - Traditional UPS");
+            ups_mode=new Fl_Check_Button(20,18,520,28,"Use traditional UPS for fixes (fixed 60-NM rose)");
+            ups_lat=input(20,85,240,"Latitude (whole degrees; south -)");
+            ups_lon=input(290,85,240,"Longitude (whole degrees; west -)");
+            double lat=15,lon=-47;
+            if(!fix_red.empty()){lat=lon=0;for(auto &r:fix_red){lat+=r.ap_lat/fix_red.size();lon+=r.ap_lon/fix_red.size();}}
+            ups_lat->value(fmt(std::round(lat),0).c_str());ups_lon->value(fmt(std::round(lon),0).c_str());
+            ups_labels=new Fl_Check_Button(20,124,280,26,"Print longitude labels");ups_labels->value(1);
+            ups_a4=new Fl_Check_Button(310,124,200,26,"A4 (otherwise Letter)");
+            button(20,170,245,"Preview blank sheet",[this]{ups_apply(true);});
+            button(290,170,245,"Apply to current fix",[this]{ups_apply(false);});
+            button(20,220,245,"Export blank PDF...",[this]{ups_export(true,true);});
+            button(290,220,245,"Export blank SVG...",[this]{ups_export(true,false);});
+            auto *note=new Fl_Box(20,262,520,24,"Print at Actual size. Check both 20-mm calibration arms.");note->labelsize(12);
+            ups_window->end();
+        }
+        ups_window->show();
+    }
+    void ups_configure(Overlay &o){
+        if(!ups_lat)return;
+        o.sheet_lat=number(ups_lat->value(),"UPS latitude",-70,70);
+        o.sheet_lon=number(ups_lon->value(),"UPS longitude",-180,180);
+        o.traditional=ups_mode->value();o.longitude_labels=ups_labels->value();o.a4=ups_a4->value();
+        o.centroid=fix_centroid->value();
+        if(o.traditional)(void)make_sheet(o);
+    }
+    void ups_apply(bool blank){
+        Overlay o;
+        if(blank){o.blank=true;o.traditional=true;ups_mode->value(1);ups_configure(o);o.lat=o.sheet_lat;o.lon=o.sheet_lon;o.grid_lat=o.sheet_lat;}
+        else {if(fix_sights.empty())throw std::runtime_error("Calculate a fix first.");o=overlay(fix_sights,fix_red,fix_result);ups_configure(o);}
+        ups_configured=true;plot->scene=o;plot->ready=true;plot->cached_map=nullptr;plot->fit_view();show_cluster(false);
+        if(expanded_plot){expanded_plot->scene=o;expanded_plot->ready=true;expanded_plot->cached_map=nullptr;expanded_plot->fit_view();}
+        ups_window->hide();
+    }
+    void ups_export(bool blank,bool pdf){
+        Overlay o;
+        if(blank){ups_configure(o);o.blank=true;}
+        else {if(!plot->ready||!plot->scene.traditional)throw std::runtime_error("Choose a traditional UPS in UPS settings first.");o=plot->scene;}
+        size_t len=0;char err[512];char *data=navups_export(blank?nullptr:o.sights.data(),blank?nullptr:o.reductions.data(),blank?0:o.sights.size(),blank?nullptr:&o.fix,o.sheet_lat,o.sheet_lon,o.longitude_labels,o.a4,pdf,o.centroid,&len,err,sizeof err);
+        if(!data)throw std::runtime_error(err);std::string content(data,len);std::free(data);
+        auto path=choose_file("Export traditional UPS",pdf?"PDF\t*.pdf":"SVG\t*.svg",true,pdf?"NavAlm-UPS.pdf":"NavAlm-UPS.svg");
+        if(!path.empty())write_file(path,content);
+    }
+
   public:
     Fl_Double_Window win{1180, 850, "NavAlm " NAVALM_VERSION " — Navigation Workbench"};
     Fl_Tabs *tabs;
@@ -603,7 +652,11 @@ class Workbench {
         fix_button =
             button(36, 639, 208, "Plot selected fix", [this] { calculate_fix(); }, true);
         button(256, 639, 210, "Export fix report…", [this] { export_text(fix_buffer, "fix.txt"); });
-        fix_display = display(36, 683, 430, 92, fix_buffer);
+        fix_centroid=new Fl_Check_Button(36,678,230,25,"Three LOPs: cocked-hat centroid");fix_centroid->labelsize(12);
+        fix_centroid->tooltip("Two LOPs intersect; more than three use least squares. Recalculate after changing this choice.");
+        bind(fix_centroid,[this]{clear_fix();});
+        button(283,675,183,"UPS settings...",[this]{ups_settings();});
+        fix_display = display(36, 711, 430, 64, fix_buffer);
         fix_display->textsize(12);
         const int chart_begin=fix_tab->children();
         map_toggle = new Fl_Check_Button(493, 143, 82, 28, "Map");
@@ -638,7 +691,10 @@ class Workbench {
         opacity->textsize(12);
         bind(opacity, [this] { update_layers(); });
         button(787, 708, 171, "Transparent SVG…", [this] { export_overlay(false); });
-        button(969, 708, 169, "Geographic vectors…", [this] { export_overlay(true); });
+        button(969, 708, 169, "More exports…", [this] {
+            int which=fl_choice("Export format", "Cancel", "GeoJSON", "Traditional PDF");
+            if(which==1)export_overlay(true);if(which==2)ups_export(false,true);
+        });
         detach_button = button(493, 749, 155, "Detach sheet…", [this] {
             if (expanded_window && expanded_window->shown())
                 reattach_plot();
@@ -988,6 +1044,7 @@ class Workbench {
         load_map_setting();
     }
     ~Workbench() {
+        delete ups_window;
         Fl::remove_timeout(book_tick, this);
         book_cancel = true;
         if (book_worker.joinable()) book_worker.join();
@@ -2101,8 +2158,8 @@ class Workbench {
             date_time(fix_date->value(), fix_time->value(), at);
         FixResult f{};
         char err[512]{};
-        if (navsight_fix(s.data(), r.data(), s.size(), fix_at->value(), at.y, at.mo, at.d, at.h,
-                         at.mi, at.s, &f, err, sizeof err))
+        if (navsight_fix_method(s.data(), r.data(), s.size(), fix_at->value(), at.y, at.mo, at.d, at.h,
+                         at.mi, at.s, &f, fix_centroid->value(), err, sizeof err))
             throw std::runtime_error(err);
         if (!std::isfinite(f.lat) || !std::isfinite(f.lon) || std::fabs(f.lat) >= 89.9 ||
             std::fabs(f.lon) > 180)
@@ -2111,6 +2168,7 @@ class Workbench {
         fix_sights = s;
         fix_red = r;
         plot->scene = overlay(s, r, f);
+        if(ups_configured)ups_configure(plot->scene);
         plot->ready = true;
         plot->fit_view();
         if (expanded_plot) {
@@ -2125,6 +2183,7 @@ class Workbench {
                                 navsight_fmt_lat(f.lat, a, sizeof a),
                                 navsight_fmt_lon(f.lon, b, sizeof b), f.fy, f.fmo, f.fd, f.fh,
                                 f.fmi, f.fs, f.rms_nm);
+                            std::fprintf(p,"Method: %s\n",fix_centroid->value()&&s.size()==3?"cocked-hat centroid":s.size()==2?"intersection":"least squares");
                             if (f.have_ellipse)
                                 std::fprintf(p, "1-sigma ellipse %.3f x %.3f NM / %.1f T\n",
                                              f.semi_major_nm, f.semi_minor_nm, f.ellipse_brg);
@@ -2321,9 +2380,9 @@ class Workbench {
         detach_button->copy_label("Detach sheet…");
         if (expanded_plot) {
             double base =
-                std::min((plot->w() - 16) / Sheet::width, (plot->h() - 16) / Sheet::height);
-            double from = std::min((expanded_plot->w() - 16) / Sheet::width,
-                                   (expanded_plot->h() - 16) / Sheet::height);
+                std::min((plot->w() - 16) / (plot->scene.traditional?(plot->scene.a4?595.275590551:612):Sheet::width), (plot->h() - 16) / (plot->scene.traditional?(plot->scene.a4?841.88976378:792):Sheet::height));
+            double from = std::min((expanded_plot->w() - 16) / (plot->scene.traditional?(plot->scene.a4?595.275590551:612):Sheet::width),
+                                   (expanded_plot->h() - 16) / (plot->scene.traditional?(plot->scene.a4?841.88976378:792):Sheet::height));
             plot->zoom = expanded_plot->zoom;
             plot->pan_x = expanded_plot->pan_x * base / from;
             plot->pan_y = expanded_plot->pan_y * base / from;
@@ -2356,9 +2415,9 @@ class Workbench {
         }
         expanded_plot->scene = plot->scene;
         expanded_plot->ready = true;
-        double base = std::min((plot->w() - 16) / Sheet::width, (plot->h() - 16) / Sheet::height);
-        double to = std::min((expanded_plot->w() - 16) / Sheet::width,
-                             (expanded_plot->h() - 16) / Sheet::height);
+        double base = std::min((plot->w() - 16) / (plot->scene.traditional?(plot->scene.a4?595.275590551:612):Sheet::width), (plot->h() - 16) / (plot->scene.traditional?(plot->scene.a4?841.88976378:792):Sheet::height));
+        double to = std::min((expanded_plot->w() - 16) / (plot->scene.traditional?(plot->scene.a4?595.275590551:612):Sheet::width),
+                             (expanded_plot->h() - 16) / (plot->scene.traditional?(plot->scene.a4?841.88976378:792):Sheet::height));
         expanded_plot->zoom = plot->zoom;
         expanded_plot->pan_x = plot->pan_x * to / base;
         expanded_plot->pan_y = plot->pan_y * to / base;
@@ -2405,6 +2464,16 @@ class Workbench {
         write_file(path, geo ? geojson(plot->scene)
                              : svg(plot->scene, plot->layer_visible, plot->opacity));
         message("Exported " + path);
+    }
+    void check_ups_callbacks(){
+        auto previous=plot->scene;bool ready=plot->ready;
+        ups_settings();ups_lat->value("-34");ups_lon->value("18");ups_a4->value(1);ups_labels->value(0);ups_apply(true);
+        if(!plot->ready||!plot->scene.blank||make_sheet(plot->scene).page_width>600)throw std::runtime_error("UPS native blank callback failed.");
+        plot->redraw();Fl::check();
+        bool visible[]={true,true,true,true};auto image=svg(plot->scene,visible,1);
+        if(image.find("S 34°")==std::string::npos)throw std::runtime_error("UPS native southern latitude failed.");
+        ups_configured=false;ups_mode->value(0);plot->scene=previous;plot->ready=ready;plot->redraw();
+        std::puts("UPS UI: settings, southern blank preview, A4 and SVG callbacks passed.");
     }
     void engine_info() {
         engine_status->copy_label(nav_engine_detail());
@@ -2566,6 +2635,7 @@ int main(int argc, char **argv) {
         }
         if(argc>1&&!std::strcmp(argv[1],"--planner-self-test")){
             Workbench test;
+            test.check_ups_callbacks();
             if(test.planner->parent()!=test.tabs)throw std::runtime_error("Planner tab parent");
             test.planner->date->value("2026-11-28");test.planner->preview();
             if(test.planner->canvas->document.pages.size()!=3)throw std::runtime_error("Planner native preview page count");

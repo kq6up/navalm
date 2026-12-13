@@ -13,9 +13,9 @@
 #ifndef NAV_VERSION_H
 #define NAV_VERSION_H
 
-#define NAVALM_VERSION "6.1.5"
+#define NAVALM_VERSION "6.2.0"
 /* Platform metadata requires a numeric version, without the preview suffix. */
-#define NAVALM_VERSION_NUMBER "6.1.5"
-#define NAVALM_VERSION_WINDOWS 6,1,5,0
+#define NAVALM_VERSION_NUMBER "6.2.0"
+#define NAVALM_VERSION_WINDOWS 6,2,0,0
 
 #endif

@@ -29,11 +29,13 @@ struct Caption {
     Point point;
     std::string text, color = "#1f2a30", anchor = "start";
     double size = 11;
+    double rotation = 0;
     int layer = 2, clip = -1;
     bool mono = false, bold = false, italic = false, halo = false, map_geometry = false;
 };
 struct Sheet {
     static constexpr double width = 760, height = 772;
+    double page_width=width, page_height=height, east_scale=1;
     std::array<Box, 2> clips{{{46, 46, 668, 496}, {0, 0, 0, 0}}};
     std::vector<Mark> marks;
     std::vector<Caption> captions;
@@ -41,10 +43,10 @@ struct Sheet {
     std::vector<std::pair<bool, size_t>> order;
     double ce = 0, cn = 0, scale = 1, pcx = 380, pcy = 294, grid_step = 1, lon_step = 1;
     Point canvas(double e, double n) const {
-        return {pcx + (e - ce) * scale, pcy - (n - cn) * scale};
+        return {pcx + (e - ce) * scale * east_scale, pcy - (n - cn) * scale};
     }
     GeoPoint geographic(const Overlay &o, Point p) const {
-        return o.geographic(ce + (p.x - pcx) / scale, cn - (p.y - pcy) / scale);
+        return o.geographic(ce + (p.x - pcx) / (scale * east_scale), cn - (p.y - pcy) / scale);
     }
     void path(std::vector<Point> points, const Ink &ink, int layer, int clip, bool closed = false,
               const char *role = "", bool geographic = true) {
@@ -73,7 +75,7 @@ struct Sheet {
               bool mono = false, bool bold = false, bool italic = false, bool halo = false,
               bool geo = false) {
         order.push_back({true, captions.size()});
-        captions.push_back({p, t, color, anchor, size, layer, clip, mono, bold, italic, halo, geo});
+        captions.push_back({p, t, color, anchor, size, 0, layer, clip, mono, bold, italic, halo, geo});
     }
 };
 inline double nice_interval(double target) {
@@ -92,7 +94,9 @@ inline const char *lop_color(size_t i) {
     const char *c[] = {"#b4472e", "#2d6a4f", "#3a5a8c", "#8a6d1f", "#6b3a7a", "#2e6f74"};
     return c[i % 6];
 }
+inline Sheet make_traditional_sheet(const Overlay &);
 inline Sheet make_sheet(const Overlay &o) {
+    if(o.traditional)return make_traditional_sheet(o);
     Sheet d;
     auto L = geometry(o.reductions, o.fix);
     const double W = 760, H = 772, PAD = 46, CAP = 34, STRIP = 150, pw = W - 2 * PAD,
@@ -305,20 +309,21 @@ inline std::string svg(const Overlay &o, const bool visible[4], double opacity) 
     auto d = make_sheet(o);
     std::ostringstream out;
     out << std::setprecision(12);
-    out << "<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Celestial fix "
-           "plotting sheet\" viewBox=\"0 0 760 772\">\n<title>NAVALM Universal Plotting "
-           "Sheet</title>\n";
+    out << "<svg xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Celestial fix plotting sheet\"";
+    if(o.traditional)out << " width=\"" << d.page_width/72*25.4 << "mm\" height=\"" << d.page_height/72*25.4 << "mm\"";
+    out << " viewBox=\"0 0 " << d.page_width << " " << d.page_height << "\">\n<title>NavAlm Universal Plotting Sheet</title>\n";
     out << "<metadata>Transparent vector sheet; origin_lat=" << o.lat << "; origin_lon=" << o.lon
         << "; scale_lat=" << o.grid_lat << "; centre_e_nm=" << d.ce << "; centre_n_nm=" << d.cn
-        << "; px_per_nm=" << d.scale
-        << ". Main panel is geographic; inset is an enlarged detail. Reproject geographic vectors "
-           "for chart use.</metadata>\n<defs>";
+        << "; px_per_nm=" << d.scale << "; east_scale=" << d.east_scale
+        << (o.traditional?". Traditional fixed scale. Decoration is non-geographic.":". Main panel is geographic; inset is an enlarged detail.") << " Reproject geographic vectors for chart use.</metadata>\n<defs>";
     for (int i = 0; i < 2; ++i) {
         auto b = d.clips[i];
         out << "<clipPath id=\"sheet" << i << "\"><rect x=\"" << b.x << "\" y=\"" << b.y
             << "\" width=\"" << b.w << "\" height=\"" << b.h << "\"/></clipPath>";
     }
-    out << "</defs>\n<g opacity=\"" << opacity << "\">\n";
+    out << "</defs>\n";
+    if(o.blank)out << "<rect width=\"100%\" height=\"100%\" fill=\"white\"/>";
+    out << "<g opacity=\"" << opacity << "\">\n";
     const char *names[] = {"graticule", "lines-of-position", "labels", "fix-and-detail"};
     for (auto item : d.order) {
         int layer = item.first ? d.captions[item.second].layer : d.marks[item.second].layer;
@@ -348,6 +353,7 @@ inline std::string svg(const Overlay &o, const bool visible[4], double opacity) 
                     << l.size << "\" text-anchor=\"" << l.anchor << "\" font-family=\""
                     << (l.mono ? "ui-monospace,Menlo,Consolas,monospace" : "system-ui,sans-serif")
                     << "\" font-weight=\"" << (l.bold ? "bold" : "normal") << "\"";
+                if(l.rotation)out << " transform=\"rotate(" << l.rotation << " " << l.point.x << " " << l.point.y << ")\"";
                 if (l.italic)
                     out << " font-style=\"italic\"";
                 if (l.clip >= 0)

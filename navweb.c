@@ -1,3 +1,4 @@
+#include "navups.h"
 /* SPDX-License-Identifier: MIT
  * NAVALM contributions: Copyright (c) 2026 Chris Maness.
  * See LICENSE, THIRD_PARTY_NOTICES.md, and SAFETY.md.
@@ -567,16 +568,17 @@ static size_t api_fix(const char *qs,char *out,size_t cap){
         jtrim(&j); jput(&j,"}");
         return j.n;
     }
-    if(navsight_fix(sel,red,(size_t)k,
+    if(navsight_fix_method(sel,red,(size_t)k,
                     qs_get(qs,"aty",err,sizeof err) ? 1 : 0,
                     qs_int(qs,"aty",0),qs_int(qs,"atmo",1),qs_int(qs,"atd",1),
                     qs_int(qs,"ath",0),qs_int(qs,"atmi",0),qs_num(qs,"ats",0.0),
-                    &fx,err,sizeof err)){
+                    &fx,qs_int(qs,"centroid",0),err,sizeof err)){
         jstr(&j,"error",err);
         jtrim(&j); jput(&j,"}");
         return j.n;
     }
 
+    jstr(&j,"method",qs_int(qs,"centroid",0)&&k==3?"cocked-hat centroid":k==2?"intersection":"least squares");
     jint(&j,"ok",1);
     jnum(&j,"lat",fx.lat);
     jnum(&j,"lon",fx.lon);
@@ -609,6 +611,41 @@ static size_t api_fix(const char *qs,char *out,size_t cap){
     jput(&j,"],");
     jtrim(&j); jput(&j,"}");
     return j.n;
+}
+
+/* Shared native/vector renderer: no duplicated browser plotting equations. */
+static void send_response(int,const char *,const char *,const char *,size_t);
+static void api_ups(int fd,const char *qs){
+    Sight sights[16];Reduction reductions[16];FixResult fix;
+    char err[512],option[32];size_t length=0;
+    int blank=qs_int(qs,"blank",0),count=blank?0:qs_int(qs,"n",0);
+    int centroid=qs_int(qs,"centroid",0),a4=qs_int(qs,"a4",0),labels=qs_int(qs,"labels",1);
+    int pdf=qs_get(qs,"format",option,sizeof option)&&!strcmp(option,"pdf");
+    double lat=0,lon=0;
+    if(!blank){
+        if(count<2||count>16){snprintf(err,sizeof err,"Select 2 to 16 sights.");goto bad;}
+        for(int i=0;i<count;i++){
+            web_sight(qs,i,&sights[i]);
+            if(navsight_reduce(&sights[i],&reductions[i],err,sizeof err))goto bad;
+            lat+=reductions[i].ap_lat/count;lon+=reductions[i].ap_lon/count;
+        }
+        if(navsight_fix_method(sights,reductions,count,qs_get(qs,"aty",option,sizeof option)?1:0,
+          qs_int(qs,"aty",0),qs_int(qs,"atmo",1),qs_int(qs,"atd",1),qs_int(qs,"ath",0),qs_int(qs,"atmi",0),qs_num(qs,"ats",0),&fix,centroid,err,sizeof err))goto bad;
+    }
+    lat=round(lat);lon=round(lon);
+    for(int i=0;i<2;i++){
+        char number[64],*end;double v;
+        if(qs_get(qs,i?"longitude":"latitude",number,sizeof number)){
+            v=strtod(number,&end);
+            if(end==number||*end||!isfinite(v)){snprintf(err,sizeof err,"Enter finite whole-degree UPS coordinates.");goto bad;}
+            if(i)lon=v;else lat=v;
+        }else if(blank&&!i){snprintf(err,sizeof err,"Blank UPS requires a centre latitude.");goto bad;}
+    }
+    {char *data=navups_export(sights,reductions,count,blank?NULL:&fix,lat,lon,labels,a4,pdf,centroid,&length,err,sizeof err);
+     if(!data)goto bad;
+     send_response(fd,"200 OK",pdf?"application/pdf":"image/svg+xml; charset=utf-8",data,length);free(data);return;}
+ bad:
+    send_response(fd,"400 Bad Request","text/plain; charset=utf-8",err,strlen(err));
 }
 
 static size_t api_stars(const char *qs,char *out,size_t cap){
@@ -833,6 +870,7 @@ static void handle_request(int fd,const char *req)
         send_response(fd,"200 OK","application/json",json,n);
         return;
     }
+    if(!strcmp(target,"/api/ups")){api_ups(fd,qs);return;}
     if(!strcmp(target,"/api/fix")){
         n = api_fix(qs,json,sizeof json);
         send_response(fd,"200 OK","application/json",json,n);

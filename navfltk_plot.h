@@ -14,6 +14,8 @@ struct GeoPoint {
 };
 struct Overlay {
     double lat = 0, lon = 0, grid_lat = 0;
+    bool traditional=false, blank=false, a4=false, longitude_labels=true, centroid=false;
+    double sheet_lat=0, sheet_lon=0;
     std::vector<Sight> sights;
     std::vector<Reduction> reductions;
     FixResult fix{};
@@ -57,4 +59,5 @@ inline std::string xml(const std::string &s) {
 }
 } // namespace desktop
 #include "navfltk_sheet.h"
+#include "navups_sheet.h"
 #endif

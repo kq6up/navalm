@@ -68,15 +68,15 @@ DESKTOP_OBJ = $(addprefix .build/desktop/,$(DESKTOP_SRC:.c=.o))
 	@mkdir -p .build/desktop
 	$(CC) $(CFLAGS) $(INCLUDES) -c -o $@ $<
 
-navalm-fltk: navplanner.cpp navplanner.h navfltk_planner.h navfltk_occult.h navfltk_lunar.h navchrono.h navchrono_sight.h navfltk_chrono.h navfltk_cluster.h navfltk.cpp navfltk_sky.h navfltk_model.h navfltk_plot.h navfltk_sheet.h navfltk_map.h navplatform.h navdownload.cpp navdownload.h navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
+navalm-fltk: navups.h navups_sheet.h navups.cpp navplanner.cpp navplanner.h navfltk_planner.h navfltk_occult.h navfltk_lunar.h navchrono.h navchrono_sight.h navfltk_chrono.h navfltk_cluster.h navfltk.cpp navfltk_sky.h navfltk_model.h navfltk_plot.h navfltk_sheet.h navfltk_map.h navplatform.h navdownload.cpp navdownload.h navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
 	@command -v $(FLTK_CONFIG) >/dev/null || { echo 'FLTK missing: run make fltk-deps, or set FLTK_CONFIG.'; exit 1; }
-	$(CXX) $(CXXFLAGS) -I. `$(FLTK_CONFIG) --cxxflags` -o $@ navfltk.cpp navdownload.cpp navbook.cpp navplanner.cpp \
+	$(CXX) $(CXXFLAGS) -I. `$(FLTK_CONFIG) --cxxflags` -o $@ navfltk.cpp navdownload.cpp navbook.cpp navplanner.cpp navups.cpp \
 	  $(DESKTOP_OBJ) libastro.a novas.a `$(FLTK_CONFIG) --ldflags`
 
 desktop: navalm-fltk
 
-navalm-book: nav_version.h navplanner.cpp navplanner.h navbook_main.cpp navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
-	$(CXX) $(CXXFLAGS) -I. -o $@ navbook_main.cpp navbook.cpp navplanner.cpp $(DESKTOP_OBJ) libastro.a novas.a $(LDLIBS)
+navalm-book: navfltk_sheet.h navfltk_model.h navfltk_plot.h nav_version.h navups.h navups_sheet.h navups.cpp navplanner.cpp navplanner.h navbook_main.cpp navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
+	$(CXX) $(CXXFLAGS) -I. -o $@ navbook_main.cpp navbook.cpp navplanner.cpp navups.cpp $(DESKTOP_OBJ) libastro.a novas.a $(LDLIBS)
 
 .build/annual-book-check: tests/annual_book.cpp navbook.cpp navbook.h navbook_lm_metrics.h $(DESKTOP_OBJ) libastro.a novas.a
 	$(CXX) $(CXXFLAGS) -I. -o $@ tests/annual_book.cpp navbook.cpp $(DESKTOP_OBJ) libastro.a novas.a $(LDLIBS)
@@ -90,7 +90,7 @@ fltk-deps:
 desktop-app: navalm-fltk
 	sh tools/package-desktop.sh
 
-.build/desktop-core: navchrono.h navchrono_sight.h tests/desktop_core.cpp tests/desktop_map.h navfltk_model.h navfltk_plot.h navfltk_sheet.h navfltk_map.h navplatform.h navdownload.cpp navdownload.h $(DESKTOP_OBJ) libastro.a novas.a
+.build/desktop-core: navups_sheet.h navchrono.h navchrono_sight.h tests/desktop_core.cpp tests/desktop_map.h navfltk_model.h navfltk_plot.h navfltk_sheet.h navfltk_map.h navplatform.h navdownload.cpp navdownload.h $(DESKTOP_OBJ) libastro.a novas.a
 	$(CXX) $(CXXFLAGS) -I. -o $@ tests/desktop_core.cpp $(DESKTOP_OBJ) libastro.a novas.a $(LDLIBS)
 
 check-desktop: .build/desktop-core
@@ -120,19 +120,19 @@ novas/%.o: novas/%.c
 novas.a: $(NOVAS_OBJ)
 	ar rcs $@ $(NOVAS_OBJ)
 
-navalm: $(SRC) $(GUI_SRC) $(HDR) libastro.a novas.a navalm-book
-	$(CC) $(CFLAGS) $(INCLUDES) $(GUI_CFLAGS) -o $@ $(SRC) $(GUI_SRC) \
+navalm: .build/navups.o $(SRC) $(GUI_SRC) $(HDR) libastro.a novas.a navalm-book
+	$(CC) $(CFLAGS) $(INCLUDES) $(GUI_CFLAGS) -o $@ $(SRC) $(GUI_SRC) .build/navups.o -lstdc++ \
 	      libastro.a novas.a $(LDLIBS) $(GUI_LIBS)
 
-nogui: $(SRC) $(HDR) libastro.a novas.a navalm-book
-	$(CC) $(CFLAGS) $(INCLUDES) -o navalm $(SRC) libastro.a novas.a $(LDLIBS)
+nogui: .build/navups.o $(SRC) $(HDR) libastro.a novas.a navalm-book
+	$(CC) $(CFLAGS) $(INCLUDES) -o navalm $(SRC) .build/navups.o -lstdc++ libastro.a novas.a $(LDLIBS)
 
 # Build without the precision engine: no NOVAS, no ephemeris file, the
 # XEphem engine only.  Useful where the data file cannot be carried.
-classic-only: $(filter-out nav_engine_n.c nav_solsys440.c nav_eph440.c,$(SRC)) $(GUI_SRC) $(HDR) libastro.a
+classic-only: .build/navups.o $(filter-out nav_engine_n.c nav_solsys440.c nav_eph440.c,$(SRC)) $(GUI_SRC) $(HDR) libastro.a
 	$(CC) $(CFLAGS) -I. -DNAVALM_NO_PRECISE $(GUI_CFLAGS) -o navalm \
 	      $(filter-out nav_engine_n.c nav_solsys440.c nav_eph440.c,$(SRC)) \
-	      $(GUI_SRC) libastro.a $(LDLIBS) $(GUI_LIBS)
+	      $(GUI_SRC) .build/navups.o -lstdc++ libastro.a $(LDLIBS) $(GUI_LIBS)
 
 # ---- ephemeris -----------------------------------------------------------
 
@@ -236,3 +236,14 @@ check-planner: .build/planner-check
 	./.build/planner-check
 
 .PHONY: check-planner
+
+.build/navups.o: navups.cpp navups.h navups_sheet.h navfltk_sheet.h navfltk_plot.h navfltk_model.h
+	@mkdir -p .build
+	$(CXX) $(CXXFLAGS) -I. -c navups.cpp -o $@
+
+.build/ups-check: tests/ups.cpp navups.cpp navups.h navups_sheet.h navfltk_sheet.h navfltk_plot.h $(DESKTOP_OBJ) libastro.a novas.a
+	$(CXX) $(CXXFLAGS) -I. -o $@ tests/ups.cpp navups.cpp $(DESKTOP_OBJ) libastro.a novas.a $(LDLIBS)
+check-ups: .build/ups-check navalm
+	./.build/ups-check
+	python3 tests/ups_web.py
+.PHONY: check-ups

@@ -1439,9 +1439,9 @@ int navsight_store_export(const SightStore *st,const char *path,char *err,size_t
 
 /* ----------------------------------------------------------- running fix */
 
-int navsight_fix(const Sight *sel,const Reduction *red,size_t n,
+int navsight_fix_method(const Sight *sel,const Reduction *red,size_t n,
                  int have_at,int ay,int amo,int ad,int ah,int ami,double as,
-                 FixResult *out,char *err,size_t errn)
+                 FixResult *out,int centroid,char *err,size_t errn)
 {
     double jd_fix = 0.0, lat0=0, lon0=0, coslat;
     double A11=0,A12=0,A22=0,B1=0,B2=0,det;
@@ -1521,7 +1521,18 @@ int navsight_fix(const Sight *sel,const Reduction *red,size_t n,
         double x = ( A22*B1 - A12*B2)/det;
         double y = (-A12*B1 + A11*B2)/det;
         double ss = 0.0;
-
+        if(centroid && n==3){
+            x=y=0;
+            for(i=0;i<3;i++){
+                size_t j=(i+1)%3;
+                double cross=ux[i]*uy[j]-uy[i]*ux[j];
+                if(fabs(cross)<sin(rad(1.0))){
+                    snprintf(err,errn,"Cocked-hat centroid needs each pair of LOPs at least 1 degree apart."); return 1;
+                }
+                x+=(bx[i]*uy[j]-uy[i]*bx[j])/cross/3;
+                y+=(ux[i]*bx[j]-bx[i]*ux[j])/cross/3;
+            }
+        }
         out->lat = lat0 + y/60.0;
         out->lon = lon0 + x/(60.0*coslat);
 
@@ -1535,7 +1546,7 @@ int navsight_fix(const Sight *sel,const Reduction *red,size_t n,
         }
 
 
-        if(n >= 3){
+        if(n >= 3 && !(centroid && n==3)){
             double s2 = ss/(double)(n-2);
             double cxx =  s2*A22/det, cyy = s2*A11/det, cxy = -s2*A12/det;
             double tr = cxx+cyy, dd = sqrt((cxx-cyy)*(cxx-cyy) + 4*cxy*cxy);
@@ -1551,4 +1562,10 @@ int navsight_fix(const Sight *sel,const Reduction *red,size_t n,
         }
     }
     return 0;
+}
+
+int navsight_fix(const Sight *sel,const Reduction *red,size_t n,
+ int have_at,int ay,int amo,int ad,int ah,int ami,double as,
+ FixResult *out,char *err,size_t errn){
+ return navsight_fix_method(sel,red,n,have_at,ay,amo,ad,ah,ami,as,out,0,err,errn);
 }

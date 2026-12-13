@@ -181,6 +181,11 @@ int navsight_fix(const Sight *sel, const Reduction *red, size_t n,
                  int have_at, int ay, int amo, int ad, int ah, int ami, double as,
                  FixResult *out, char *err, size_t errn);
 
+/* Centroid applies only to three LOPs. Two intersect; larger sets use least squares.
+   Centroid has no least-squares uncertainty ellipse. All motion is retained. */
+int navsight_fix_method(const Sight *,const Reduction *,size_t,
+ int,int,int,int,int,int,double,FixResult *,int centroid,char *,size_t);
+
 /* Known-position index check at this sight's saved DR and UTC.
    Residuals are Ho - Hc; signed corrections are applied to raw Hs. */
 typedef struct {

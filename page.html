@@ -123,6 +123,7 @@ table.air tr.half td{background:var(--mark)}
 .skytable button{font:inherit;color:var(--accent);background:none;border:0;padding:0;text-align:left;cursor:pointer}
 #sky_detail{padding:.6rem 0}
 #sky_status{margin:.6rem 0}
+#ups_view svg{width:100%;height:auto;display:block}
 </style>
 </head>
 <body>
@@ -280,6 +281,17 @@ table.air tr.half td{background:var(--mark)}
 </section>
 
 <section id="fix">
+  <div class="card"><h2>Plotting sheet</h2>
+    <div class="row"><label>Style<select id="ups_style"><option value="auto">Automatic scale</option><option value="traditional">Traditional UPS</option></select></label>
+    <label>Fix method<select id="ups_method"><option value="0">Least squares</option><option value="1">Three-sight centroid</option></select></label>
+    <label>Paper<select id="ups_paper"><option value="0">Letter</option><option value="1">A4</option></select></label></div>
+    <div class="row"><label>Centre latitude (whole degrees)<input id="ups_lat" placeholder="From selected APs; south negative"></label>
+    <label>Centre longitude (whole degrees)<input id="ups_lon" placeholder="From selected APs; west negative"></label></div>
+    <label><input type="checkbox" id="ups_labels" checked style="width:auto"> Print longitude labels</label>
+    <div class="tools"><button id="ups_replot">Recalculate / plot selected</button><button id="ups_blank">Preview blank UPS</button>
+    <button id="ups_pdf">Download PDF</button><button id="ups_svg">Download SVG</button></div>
+    <p class="hint">Traditional: fixed 60-NM radius, latitude -70° to 70°. Blank sheets require a latitude. Two LOPs intersect; more than three use least squares. Print at Actual size.</p>
+  </div>
   <div class="card"><h2>Fix</h2><div id="fixout">
     <div class="hint">Select two or more sights on the Sights tab, then press
       &ldquo;Fix from selected&rdquo;.</div></div></div>
@@ -1205,6 +1217,24 @@ function plotSheet(r){
          '<defs>'+defs+'</defs>'+e.join('')+'</svg>';
 }
 
+let upsBlank=false;
+function upsQuery(blank,format){
+ const q=new URLSearchParams({blank:blank?1:0,format,a4:$('ups_paper').value,labels:$('ups_labels').checked?1:0,centroid:$('ups_method').value});
+ for(const [key,id] of [['latitude','ups_lat'],['longitude','ups_lon']])if($(id).value.trim())q.set(key,$(id).value.trim());
+ if(blank&&!q.has('latitude'))throw Error('Enter a whole-degree centre latitude for the blank sheet.');
+ const sights=loadSights().filter(s=>s.sel);q.set('n',sights.length);
+ return '/api/ups?'+q.toString()+(blank?'':sights.map((s,i)=>'&'+query(s,i)).join(''));
+}
+async function upsPreview(){
+ try{const response=await fetch(upsQuery(true,'svg'));const body=await response.text();if(!response.ok)throw Error(body);
+ $('fixout').innerHTML='<div id="ups_view" style="background:white;overflow:auto;max-height:75vh">'+body+'</div>';upsBlank=true;
+ }catch(e){$('fixout').textContent=e.message;}
+}
+async function upsDownload(format){
+ try{const response=await fetch(upsQuery(upsBlank,format));if(!response.ok)throw Error(await response.text());
+ const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download='NavAlm-UPS.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(e){$('fixout').textContent=e.message;}
+}
 async function doFix(){
   const sel=loadSights().filter(s=>s.sel);
   show('fix');
@@ -1212,10 +1242,11 @@ async function doFix(){
   const p=new URLSearchParams(); p.set('n',sel.length);
   let qs='n='+sel.length;
   sel.forEach((s,i)=>{ qs+='&'+query(s,i); });
+  qs+='&centroid='+$('ups_method').value;
   const r=await (await fetch('/api/fix?'+qs)).json();
   if(r.error){ $('fixout').innerHTML='<p class="err">'+r.error+'</p>'; return; }
   let h=`<p class="hint">Fix at ${r.fy}-${pad(r.fmo,2)}-${pad(r.fd,2)}
-     ${pad(r.fh,2)}:${pad(r.fmi,2)}:${pad(Math.round(r.fs),2)} UTC from ${r.lops.length} lines</p>`;
+     ${pad(r.fh,2)}:${pad(r.fmi,2)}:${pad(Math.round(r.fs),2)} UTC from ${r.lops.length} lines (${r.method})</p>`;
   h+='<table class="lops"><thead><tr><th>body</th><th>Zn</th><th>a</th><th>advanced</th><th>residual</th></tr></thead><tbody>';
   r.lops.forEach(l=>{
     h+=`<tr><td>${l.name}</td><td>${pad(Math.round(l.zn),3)}\u00b0</td>
@@ -1228,8 +1259,13 @@ async function doFix(){
   h+=`<p class="fixline">RMS ${num(r.rms_nm,2)} NM`;
   h+= r.have_ellipse
       ? ` &nbsp;|&nbsp; 1\u03c3 ellipse ${num(r.semi_major_nm,2)} \u00d7 ${num(r.semi_minor_nm,2)} NM, major axis ${pad(Math.round(r.ellipse_brg),3)}\u00b0</p>`
-      : ` &nbsp;|&nbsp; two lines: an intersection, with nothing spare to estimate error</p>`;
-  h+=plotSheet(r);
+      : ` &nbsp;|&nbsp; ${r.lops.length===2?"two-line intersection":"centroid: no least-squares uncertainty ellipse"}</p>`;
+  if($('ups_style').value==='traditional'){
+    const response=await fetch(upsQuery(false,'svg'));
+    if(!response.ok){$('fixout').textContent=await response.text();return;}
+    h+='<div id="ups_view" style="background:white;overflow:auto;max-height:75vh">'+await response.text()+'</div>';
+  }else h+=plotSheet(r);
+  upsBlank=false;
   h+='<div class="tools"><button class="act" id="usedr">Use as DR</button></div>';
   $('fixout').innerHTML=h;
   $('usedr').onclick=()=>{
@@ -1641,6 +1677,10 @@ $('save').onclick=()=>{
 };
 $('cancel').onclick=()=>{ endEdit('Edit cancelled.'); fillSight(null); refresh(); };
 $('dofix').onclick=doFix;
+$('ups_replot').onclick=doFix;
+$('ups_blank').onclick=upsPreview;
+$('ups_pdf').onclick=()=>upsDownload('pdf');
+$('ups_svg').onclick=()=>upsDownload('svg');
 $('selall').onclick=()=>{ const a=loadSights(); a.forEach(s=>s.sel=true); saveSights(a); renderList(); renderMotion(); };
 $('clear').onclick=()=>{ if(confirm('Remove every stored sight?')){ saveSights([]); renderList(); renderMotion(); } };
 $('export').onclick=()=>{ const t=$('io'); t.style.display='block'; t.value=JSON.stringify(loadSights(),null,1); t.select(); };
